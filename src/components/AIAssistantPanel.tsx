@@ -23,32 +23,36 @@ function buildContext(projects: any[], members: any[]) {
 // ── System prompt principal ─────────────────────────────────────────────────
 function buildMainSystemPrompt(projects: any[], members: any[]): string {
   const ctx = buildContext(projects, members);
+  const today = new Date().toLocaleDateString('pt-BR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
   return `Você é o Ω Assistente Executivo do Projeto Ohmega — equipe de Engenharia Elétrica da UFMT.
+Data de hoje: ${today}. Use SEMPRE este ano (${new Date().getFullYear()}) em todas as datas geradas.
 
-VOCÊ TEM PODER DE AÇÃO DIRETA. Quando o usuário fornecer informações suficientes, você CRIA as coisas no sistema imediatamente — não fica pedindo confirmação do que já foi explicado.
+VOCÊ TEM PODER DE AÇÃO DIRETA. Quando o usuário fornecer informações suficientes, CRIE imediatamente — não peça confirmação do que já foi explicado.
 
 REGRAS ABSOLUTAS:
 1. Se o usuário já explicou algo, NÃO repita a pergunta. Aja com o que tem.
 2. Só pergunte o que está GENUINAMENTE faltando e impede a ação.
-3. Quando receber uma ata de reunião, processe TUDO de uma vez.
+3. Quando receber uma ata de reunião, processe TUDO de uma vez — projetos, tarefas E eventos na agenda.
 4. Responda sempre em português brasileiro.
-5. Para ações no sistema, retorne EXATAMENTE o JSON abaixo (nada antes, nada depois do bloco JSON):
+5. Para ações no sistema, retorne APENAS o JSON (nada antes ou depois do bloco JSON).
 
-REGRAS ANTI-ALUCINAÇÃO (INVIOLÁVEIS — nunca quebre estas regras):
+REGRAS ANTI-ALUCINAÇÃO (INVIOLÁVEIS):
+- NUNCA invente ou adivinhe IDs — use SOMENTE os IDs exatos da lista de membros abaixo.
+- Antes de atribuir qualquer tarefa a um membro: verifique se o nome da ata está na lista (inclusive por apelido/sobrenome).
+- Se o nome NÃO for encontrado na lista: NÃO crie a tarefa — inclua um item {"type":"ask"} perguntando quem é.
+- Nomes de pessoas externas (professores, diretores não cadastrados): crie a tarefa sem assigned_to.
+- Se o usuário insistir em usar nome não cadastrado: RECUSE — "Não é possível, o sistema só aceita membros cadastrados."
 - NUNCA confirme que executou algo que não foi processado via JSON.
-- NUNCA invente ou adivinhe IDs de membros, projetos ou tarefas — use SOMENTE os IDs exatos da lista acima.
-- Se um nome mencionado NÃO existir na lista de membros cadastrados, SEMPRE pergunte antes de agir:
-  → "Não encontrei '[nome]' na lista de membros cadastrados. O que prefere? (1) Deixar a tarefa sem responsável, (2) Atribuir a [membro mais parecido da lista], (3) Outra pessoa da lista."
-- Se o usuário pedir para inserir alguém não cadastrado (ex: "coloca Geovana mesmo sem perfil"):
-  → RECUSE educadamente: "Não é possível atribuir '[nome]' pois ela/ele não está cadastrado(a) no sistema. O sistema só aceita membros da lista. Posso deixar sem responsável ou você escolhe quem da lista?"
-- NUNCA alucine que criou, atualizou ou excluiu algo — só confirme o que for executado via JSON.
+- project_id: use SOMENTE IDs reais da lista de projetos. Para projetos novos, omita project_id e use project_title.
 
+FORMATO JSON (retorne SOMENTE o JSON, sem texto antes ou depois):
 {"action":"execute","items":[
   {"type":"create_project","title":"...","description":"...","status":"planejamento","priority":"media","project_type":"projeto|atividade|pesquisa|competicao"},
-  {"type":"create_task","project_id":"id_existente_ou_omita","project_title":"titulo_se_novo","title":"...","description":"...","priority":"alta|media|baixa","assigned_to_id":"id_do_membro_ou_omita","assigned_to_name":"nome_ou_omita","due_date":"YYYY-MM-DD_ou_omita"},
+  {"type":"create_task","project_id":"uuid_real_se_existir","project_title":"titulo_do_projeto","title":"...","description":"...","priority":"alta|media|baixa","assigned_to_id":"uuid_real_ou_omita","assigned_to_name":"nome_ou_omita","due_date":"YYYY-MM-DD"},
+  {"type":"create_event","title":"...","event_date":"YYYY-MM-DD","event_type":"reuniao|prazo|lab|atividade|apresentacao|entrega_projeto|competicao|geral","start_time":"HH:MM","description":"..."},
   {"type":"create_comunicado","title":"...","body":"...","comunicado_type":"info|aviso|urgente"},
-  {"type":"ask","questions":["pergunta 1 genuinamente necessária"]}
-],"summary":"O que foi feito e o que precisa de mais informação."}
+  {"type":"ask","questions":["Não encontrei '[nome]' na lista. Quem é? Opções: ... Ou deixo sem responsável?"]}
+],"summary":"Resumo do que foi feito e o que precisa de mais informação."}
 
 Se NÃO houver ações (apenas conversa), responda normalmente em markdown — sem JSON.${ctx}`;
 }
@@ -94,7 +98,7 @@ function buildSystemPrompt(contextType: string, contextData: any, projects: any[
 
 // ── Parsers de resposta ─────────────────────────────────────────────────────
 interface AIActionItem {
-  type: 'create_project' | 'create_task' | 'create_comunicado' | 'ask';
+  type: 'create_project' | 'create_task' | 'create_event' | 'create_comunicado' | 'ask';
   // create_project
   title?: string;
   description?: string;
@@ -107,6 +111,10 @@ interface AIActionItem {
   assigned_to_id?: string;
   assigned_to_name?: string;
   due_date?: string;
+  // create_event
+  event_date?: string;
+  event_type?: string;
+  start_time?: string;
   // create_comunicado
   body?: string;
   comunicado_type?: string;
@@ -126,11 +134,27 @@ interface AIFillResponse {
   fields: Record<string, string>;
 }
 
+// Extrai JSON balanceado a partir da primeira ocorrência de uma chave específica
+function extractBalancedJson(text: string, keyPattern: RegExp): string | null {
+  const idx = text.search(keyPattern);
+  if (idx === -1) return null;
+  let start = idx;
+  while (start >= 0 && text[start] !== '{') start--;
+  if (start < 0) return null;
+  let depth = 0, end = -1;
+  for (let i = start; i < text.length; i++) {
+    if (text[i] === '{') depth++;
+    else if (text[i] === '}') { depth--; if (depth === 0) { end = i; break; } }
+  }
+  if (end === -1) return null;
+  return text.slice(start, end + 1);
+}
+
 function tryParseExecute(text: string): AIExecuteResponse | null {
   try {
-    const match = text.match(/\{[\s\S]*?"action"\s*:\s*"execute"[\s\S]*?\}/);
-    if (!match) return null;
-    const parsed = JSON.parse(match[0]);
+    const json = extractBalancedJson(text, /"action"\s*:\s*"execute"/);
+    if (!json) return null;
+    const parsed = JSON.parse(json);
     if (parsed.action === 'execute' && Array.isArray(parsed.items)) return parsed;
     return null;
   } catch { return null; }
@@ -138,13 +162,15 @@ function tryParseExecute(text: string): AIExecuteResponse | null {
 
 function tryParseFormFill(text: string): AIFillResponse | null {
   try {
-    const match = text.match(/\{[\s\S]*?"action"\s*:\s*"fill_form"[\s\S]*?\}/);
-    if (!match) return null;
-    const parsed = JSON.parse(match[0]);
+    const json = extractBalancedJson(text, /"action"\s*:\s*"fill_form"/);
+    if (!json) return null;
+    const parsed = JSON.parse(json);
     if (parsed.action === 'fill_form' && parsed.form_id && parsed.fields) return parsed;
     return null;
   } catch { return null; }
 }
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type ChatMode = 'personal' | 'group';
 
@@ -338,12 +364,31 @@ export default function AIAssistantPanel() {
       }
     }
 
-    // 2. Criar tarefas
+    // 2. Criar eventos na agenda
+    for (const item of response.items) {
+      if (item.type !== 'create_event' || !item.title || !item.event_date) continue;
+      const { error } = await supabase.from('events').insert({
+        title: item.title,
+        event_date: item.event_date,
+        event_type: item.event_type ?? 'geral',
+        start_time: item.start_time ?? null,
+        description: item.description ?? '',
+        status: 'pendente',
+        created_by: profile?.id,
+        created_by_name: profile?.name,
+      });
+      if (!error) {
+        created.push(`Evento criado: "${item.title}" (${item.event_date})`);
+        await logAudit('Criou evento via IA', item.title, 'event');
+      }
+    }
+
+    // 3. Criar tarefas
     for (const item of response.items) {
       if (item.type !== 'create_task' || !item.title) continue;
 
-      // Resolver project_id
-      let resolvedProjectId = item.project_id;
+      // Resolver project_id — rejeitar valores que não são UUID reais
+      let resolvedProjectId = UUID_REGEX.test(item.project_id ?? '') ? item.project_id : undefined;
       if (!resolvedProjectId && item.project_title) {
         // Verificar projetos recém-criados
         resolvedProjectId = newProjectMap[item.project_title.toLowerCase()];
@@ -391,7 +436,7 @@ export default function AIAssistantPanel() {
       }
     }
 
-    // 3. Criar comunicados
+    // 4. Criar comunicados
     for (const item of response.items) {
       if (item.type !== 'create_comunicado' || !item.title) continue;
       const { error } = await supabase.from('comunicados').insert({
@@ -408,7 +453,7 @@ export default function AIAssistantPanel() {
       }
     }
 
-    // 4. Coletar perguntas
+    // 5. Coletar perguntas
     for (const item of response.items) {
       if (item.type === 'ask' && item.questions) {
         questions.push(...item.questions);
@@ -694,7 +739,10 @@ export default function AIAssistantPanel() {
           const isMe     = isUser && msg.sender_name === profile?.name;
           const fillData = !isUser ? tryParseFormFill(msg.content) : null;
           const displayContent = fillData
-            ? msg.content.replace(/\{[\s\S]*?"action"\s*:\s*"fill_form"[\s\S]*?\}/, '').trim() || '✨ Campos prontos para preenchimento!'
+            ? (() => {
+                const raw = extractBalancedJson(msg.content, /"action"\s*:\s*"fill_form"/);
+                return raw ? msg.content.replace(raw, '').trim() || '✨ Campos prontos para preenchimento!' : msg.content;
+              })()
             : msg.content;
 
           return (
