@@ -210,24 +210,31 @@ function Profile() {
   };
 
 
+  const isLocalhost = typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
   const handleTogglePush = async () => {
     if (!profile) return;
+
+    // Push não funciona em localhost — exige HTTPS (produção)
+    if (!pushActive && isLocalhost) {
+      setNotifMsg('🔒 Notificações push só funcionam no site publicado (Vercel/HTTPS). No localhost não é possível por limitação do browser.');
+      return;
+    }
+
     setTogglingPush(true);
     setNotifMsg('');
     try {
       if (pushActive) {
-        // Desativar
         await unsubscribeFromPush(profile.id);
         await supabase.from('users').update({ notif_push: false }).eq('id', profile.id);
         setPushActive(false);
         setNotifMsg('Notificações do site desativadas.');
       } else {
-        // Ativar — pedir permissão se necessário
         const permission = await requestPushPermission();
         setPushPermission(permission);
         if (permission !== 'granted') {
-          setNotifMsg('Permissão negada. Você precisa liberar nas configurações do navegador.');
-          setTogglingPush(false);
+          setNotifMsg('Permissão negada. Libere nas configurações do navegador e tente novamente.');
           return;
         }
         const ok = await subscribeToPush(profile.id);
@@ -235,9 +242,9 @@ function Profile() {
           await supabase.from('users').update({ notif_push: true }).eq('id', profile.id);
           setPushActive(true);
           setNotifMsg('Notificações ativadas! 🔔');
-          showLocalNotification('Ohmega ⚡', 'Notificações ativadas com sucesso! Você será avisado das novidades.', '/dashboard');
+          showLocalNotification('Ohmega ⚡', 'Notificações ativadas! Você será avisado das novidades.', '/dashboard');
         } else {
-          setNotifMsg('Não foi possível ativar. Verifique se o site está com HTTPS e tente novamente.');
+          setNotifMsg('Não foi possível ativar. Tente no site publicado (ohmega.vercel.app).');
         }
       }
     } finally {
@@ -453,11 +460,13 @@ function Profile() {
                     <p className="text-xs text-gray-500 mt-0.5">
                       {!isPushSupported()
                         ? 'Seu navegador não suporta notificações push.'
-                        : pushPermission === 'denied'
-                          ? '🚫 Permissão bloqueada — libere nas configurações do navegador.'
-                          : pushActive
-                            ? 'Você receberá alertas mesmo com o site fechado.'
-                            : 'Receba alertas de comunicados, tarefas e eventos no seu dispositivo.'}
+                        : isLocalhost
+                          ? '🔒 Disponível apenas no site publicado (requer HTTPS).'
+                          : pushPermission === 'denied'
+                            ? '🚫 Permissão bloqueada — libere nas configurações do navegador.'
+                            : pushActive
+                              ? 'Você receberá alertas mesmo com o site fechado.'
+                              : 'Receba alertas de comunicados, tarefas e eventos no seu dispositivo.'}
                     </p>
                   </div>
                 </div>
