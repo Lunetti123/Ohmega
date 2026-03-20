@@ -93,6 +93,7 @@ export default function Dashboard() {
   const [digestLoading, setDigestLoading] = useState(false);
   const [allTodayLogs, setAllTodayLogs] = useState<any[]>([]);
   const [weeklyComparison, setWeeklyComparison] = useState<{ thisWeek: number; lastWeek: number } | null>(null);
+  const [showNotifPanel, setShowNotifPanel] = useState(false);
 
   useEffect(() => {
     async function load() {
@@ -278,14 +279,82 @@ export default function Dashboard() {
             </div>
           </div>
           <div className="flex items-center gap-3 md:gap-5">
-            <button className="relative text-gray-400 hover:text-white transition active:scale-90">
-              <Bell className="w-6 h-6" />
-              {overdueEvents > 0 && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 rounded-full text-[9px] flex items-center justify-center font-bold border-2 border-[#161616]">
-                  {overdueEvents > 9 ? '9+' : overdueEvents}
-                </span>
+            <div className="relative">
+              <button
+                onClick={() => setShowNotifPanel(p => !p)}
+                className="relative text-gray-400 hover:text-white transition active:scale-90"
+              >
+                <Bell className="w-6 h-6" />
+                {overdueEvents > 0 && (
+                  <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 rounded-full text-[9px] flex items-center justify-center font-bold border-2 border-[#161616]">
+                    {overdueEvents > 9 ? '9+' : overdueEvents}
+                  </span>
+                )}
+              </button>
+              {showNotifPanel && (
+                <>
+                  <div className="fixed inset-0 z-20" onClick={() => setShowNotifPanel(false)} />
+                  <div className="absolute right-0 top-10 z-30 w-80 bg-[#1a1a1a] border border-gray-700 rounded-2xl shadow-2xl overflow-hidden animate-fade-in-up">
+                    <div className="flex items-center justify-between px-4 py-3 border-b border-gray-800 bg-[#161616]">
+                      <div className="flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 text-red-400" />
+                        <span className="text-sm font-bold text-white">Notificações</span>
+                      </div>
+                      {overdueEvents > 0 && (
+                        <span className="text-[10px] font-bold text-red-400 bg-red-500/10 border border-red-500/20 px-2 py-0.5 rounded-full">
+                          {overdueEvents} em atraso
+                        </span>
+                      )}
+                    </div>
+                    <div className="max-h-80 overflow-y-auto">
+                      {overdueEvents === 0 ? (
+                        <div className="py-8 text-center">
+                          <CheckCircle className="w-8 h-8 mx-auto mb-2 text-ohmega-green opacity-60" />
+                          <p className="text-sm text-gray-500">Tudo em dia! Sem atrasos. ✅</p>
+                        </div>
+                      ) : (
+                        <div className="p-2 space-y-1">
+                          {rawEvents
+                            .filter(e => e.event_date < todayStr && e.status !== 'concluido' && e.status !== 'cancelado')
+                            .sort((a, b) => b.event_date.localeCompare(a.event_date))
+                            .map(ev => {
+                              const s = getStyle(ev);
+                              const daysLate = Math.floor((new Date(todayStr).getTime() - new Date(ev.event_date + 'T00:00:00').getTime()) / 86400000);
+                              return (
+                                <button
+                                  key={ev.id}
+                                  onClick={() => { setShowNotifPanel(false); navigate('/agenda'); }}
+                                  style={{ borderLeftColor: s.color }}
+                                  className="w-full text-left p-3 rounded-xl bg-[#121212] border border-gray-800 border-l-4 hover:bg-[#222] transition group"
+                                >
+                                  <p className="text-xs font-bold text-white truncate group-hover:text-ohmega-green transition">{s.emoji} {ev.title}</p>
+                                  <div className="flex items-center gap-2 mt-1">
+                                    <span className="text-[10px] text-gray-500 capitalize">
+                                      {new Date(ev.event_date + 'T00:00:00').toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })}
+                                    </span>
+                                    <span className="text-[10px] font-bold text-red-400">
+                                      {daysLate === 1 ? '1 dia' : `${daysLate} dias`} de atraso
+                                    </span>
+                                  </div>
+                                </button>
+                              );
+                            })
+                          }
+                        </div>
+                      )}
+                    </div>
+                    <div className="border-t border-gray-800 p-2">
+                      <button
+                        onClick={() => { setShowNotifPanel(false); navigate('/agenda'); }}
+                        className="w-full text-center text-xs text-gray-500 hover:text-ohmega-green transition py-1.5 font-medium"
+                      >
+                        Abrir Agenda →
+                      </button>
+                    </div>
+                  </div>
+                </>
               )}
-            </button>
+            </div>
             <button
               onClick={() => navigate('/profile')}
               className="flex items-center gap-3 pl-5 border-l border-gray-700 hover:opacity-80 transition-opacity cursor-pointer group"

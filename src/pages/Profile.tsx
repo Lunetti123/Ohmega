@@ -10,7 +10,7 @@ import {
 import {
   isPushSupported, getPushPermission, requestPushPermission,
   subscribeToPush, unsubscribeFromPush, hasPushSubscription,
-  setEmailNotification, showLocalNotification,
+  setEmailNotification, showLocalNotification, isVapidConfigured,
 } from '../lib/notifications';
 import { sendWelcomeEmail, isEmailConfigured } from '../lib/email';
 
@@ -219,6 +219,10 @@ function Profile() {
     // Push não funciona em localhost — exige HTTPS (produção)
     if (!pushActive && isLocalhost) {
       setNotifMsg('🔒 Notificações push só funcionam no site publicado (Vercel/HTTPS). No localhost não é possível por limitação do browser.');
+      return;
+    }
+    if (!pushActive && !isVapidConfigured()) {
+      setNotifMsg('⚙️ Chave VAPID não configurada no servidor. Adicione VITE_VAPID_PUBLIC_KEY nas variáveis de ambiente do Vercel e faça um novo deploy.');
       return;
     }
 
@@ -462,11 +466,13 @@ function Profile() {
                         ? 'Seu navegador não suporta notificações push.'
                         : isLocalhost
                           ? '🔒 Disponível apenas no site publicado (requer HTTPS).'
-                          : pushPermission === 'denied'
-                            ? '🚫 Permissão bloqueada — libere nas configurações do navegador.'
-                            : pushActive
-                              ? 'Você receberá alertas mesmo com o site fechado.'
-                              : 'Receba alertas de comunicados, tarefas e eventos no seu dispositivo.'}
+                          : !isVapidConfigured()
+                            ? '⚙️ Adicione VITE_VAPID_PUBLIC_KEY no Vercel → Settings → Env Vars e faça redeploy.'
+                            : pushPermission === 'denied'
+                              ? '🚫 Permissão bloqueada — libere nas configurações do navegador.'
+                              : pushActive
+                                ? 'Você receberá alertas mesmo com o site fechado.'
+                                : 'Receba alertas de comunicados, tarefas e eventos no seu dispositivo.'}
                     </p>
                   </div>
                 </div>

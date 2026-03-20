@@ -3,6 +3,11 @@ import { supabase } from './supabase';
 const VAPID_PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY ?? '';
 
 
+/** Verifica se a VAPID key está configurada */
+export function isVapidConfigured(): boolean {
+  return !!VAPID_PUBLIC_KEY;
+}
+
 /** Verifica se o browser suporta push */
 export function isPushSupported(): boolean {
   return 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
