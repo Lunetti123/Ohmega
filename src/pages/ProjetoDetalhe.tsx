@@ -9,6 +9,7 @@ import ToastContainer, { useToast } from '../components/Toast';
 import ConfirmModal from '../components/ConfirmModal';
 import SimpleMarkdown from '../components/SimpleMarkdown';
 import { useAI } from '../lib/AIContext';
+import { sendTaskAssignedEmail, isEmailConfigured } from '../lib/email';
 import {
   ArrowLeft, Plus, X, Users, CheckSquare, Clock, Paperclip,
   MessageSquare, Sparkles, Send, Trash2, Edit2, ChevronDown,
@@ -425,6 +426,25 @@ export default function ProjetoDetalhe() {
       } else {
         await supabase.from('project_tasks').insert({ ...payload, project_id: id, status: 'pendente' });
         addToast('Tarefa criada! 📋');
+
+        // Notificar por email o usuário atribuído (se tiver notif_email ativo)
+        if (isEmailConfigured() && taskForm.assigned_to && taskForm.assigned_to !== profile?.id) {
+          const { data: assignedUserData } = await supabase
+            .from('users')
+            .select('email, name, notif_email')
+            .eq('id', taskForm.assigned_to)
+            .single();
+          if (assignedUserData?.notif_email && assignedUserData.email) {
+            sendTaskAssignedEmail(
+              assignedUserData.email,
+              assignedUserData.name || 'Membro',
+              taskForm.title,
+              project?.title ?? 'Projeto',
+              id!,
+              taskForm.due_date || undefined,
+            );
+          }
+        }
       }
       setShowTaskModal(false);
       fetchAll();

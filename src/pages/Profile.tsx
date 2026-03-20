@@ -12,6 +12,7 @@ import {
   subscribeToPush, unsubscribeFromPush, hasPushSubscription,
   setEmailNotification, showLocalNotification,
 } from '../lib/notifications';
+import { sendWelcomeEmail, isEmailConfigured } from '../lib/email';
 
 function Profile() {
   const navigate = useNavigate();
@@ -252,7 +253,15 @@ function Profile() {
     const ok = await setEmailNotification(profile.id, next);
     if (ok) {
       setEmailNotif(next);
-      setNotifMsg(next ? 'Notificações por e-mail ativadas! ✉️' : 'Notificações por e-mail desativadas.');
+      if (next) {
+        setNotifMsg('Notificações por e-mail ativadas! ✉️');
+        // Enviar email de boas-vindas se EmailJS configurado
+        if (isEmailConfigured()) {
+          sendWelcomeEmail(userEmail, name || 'Membro');
+        }
+      } else {
+        setNotifMsg('Notificações por e-mail desativadas.');
+      }
     } else {
       setNotifMsg('Erro ao salvar preferência de e-mail.');
     }
@@ -475,7 +484,9 @@ function Profile() {
                     <p className="text-xs text-gray-500 mt-0.5">
                       {emailNotif
                         ? `Avisos serão enviados para ${userEmail}`
-                        : 'Receba resumos e avisos importantes direto no seu e-mail.'}
+                        : isEmailConfigured()
+                          ? 'Receba avisos de comunicados e tarefas direto no seu e-mail.'
+                          : 'Serviço de e-mail não configurado (fale com o desenvolvedor).'}
                     </p>
                   </div>
                 </div>

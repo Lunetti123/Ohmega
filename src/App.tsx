@@ -1,5 +1,7 @@
+import { useEffect } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import { AIProvider } from './lib/AIContext';
+import { supabase } from './lib/supabase';
 import AIAssistantPanel from './components/AIAssistantPanel';
 import AIFloatingButton from './components/AIFloatingButton';
 import Home from './pages/Home';
@@ -16,6 +18,16 @@ import ProjetoDetalhe from './pages/ProjetoDetalhe';
 import Stats from './pages/Stats';
 
 function App() {
+  // Sincroniza o email do auth com a tabela users (necessário para notificações por email)
+  useEffect(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session?.user?.email) {
+        supabase.from('users').update({ email: session.user.email }).eq('id', session.user.id);
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
   return (
     <AIProvider>
       <Routes>

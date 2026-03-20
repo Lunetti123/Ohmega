@@ -10,6 +10,7 @@ import {
   Plus, X, Megaphone, AlertTriangle, Info, Pin, Trash2,
   Clock, Search, Sparkles, Circle, CheckCircle2, Bell, Menu,
 } from 'lucide-react';
+import { sendComunicadoEmail, isEmailConfigured } from '../lib/email';
 
 const TYPES = [
   { key: 'info',    label: 'Informativo', icon: Info,          color: '#3B82F6', bg: 'bg-blue-500/10',   border: 'border-blue-500/25',   text: 'text-blue-400' },
@@ -155,6 +156,24 @@ export default function Comunicados() {
       });
       if (error) throw error;
       await logAudit('Criou comunicado', 'Título: ' + form.title, 'announcement');
+
+      // Enviar email para membros com notif_email ativado
+      if (isEmailConfigured()) {
+        const { data: notifUsers } = await supabase
+          .from('users')
+          .select('id, name, email')
+          .eq('notif_email', true)
+          .neq('id', profile.id);
+
+        if (notifUsers) {
+          for (const u of notifUsers) {
+            if (u.email) {
+              sendComunicadoEmail(u.email, u.name || 'Membro', form.title, form.body, profile.name);
+            }
+          }
+        }
+      }
+
       setShowModal(false);
       setForm({ title: '', body: '', type: 'info', is_pinned: false });
       addToast('Sinal transmitido! 📢');
