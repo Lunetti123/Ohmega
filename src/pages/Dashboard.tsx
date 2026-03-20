@@ -6,7 +6,7 @@ import Sidebar from '../components/Sidebar';
 import SimpleMarkdown from '../components/SimpleMarkdown';
 import {
   Calendar as CalendarIcon, Bell, Search, Clock, Plus,
-  ChevronLeft, ChevronRight, AlertCircle, CheckCircle,
+  ChevronLeft, ChevronRight, AlertCircle, CheckCircle, Menu,
   Users, TrendingUp, CheckCheck, FolderKanban, ListTodo, Sparkles, Loader2,
 } from 'lucide-react';
 
@@ -79,7 +79,7 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const [profile, setProfile]       = useState<any>(null);
   const [loading, setLoading]       = useState(true);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 768);
   const [rawEvents, setRawEvents]   = useState<any[]>([]);
   const [myEventMembers, setMyEventMembers] = useState<any[]>([]);
   const [allEventMembers, setAllEventMembers] = useState<any[]>([]);
@@ -265,14 +265,19 @@ export default function Dashboard() {
     <div className="min-h-screen bg-ohmega-dark text-white flex overflow-hidden">
       <Sidebar isOpen={sidebarOpen} onToggle={() => setSidebarOpen(p => !p)} active="dashboard" profile={profile} />
 
-      <main className="flex-1 flex flex-col h-screen overflow-y-auto bg-[#121212]">
+      <main className="flex-1 flex flex-col min-h-screen overflow-y-auto bg-[#121212]">
         {/* Header */}
-        <header className="h-20 bg-[#161616]/80 backdrop-blur-md border-b border-gray-800 flex items-center justify-between px-8 sticky top-0 z-10 flex-shrink-0">
-          <div className="flex items-center bg-[#121212] border border-gray-700 rounded-lg px-4 py-2 w-80 focus-within:border-ohmega-green transition">
-            <Search className="w-4 h-4 text-gray-500 flex-shrink-0" />
-            <input type="text" placeholder="Pesquisar eventos..." className="bg-transparent border-none text-white px-3 w-full outline-none text-sm" />
+        <header className="h-16 md:h-20 bg-[#161616]/80 backdrop-blur-md border-b border-gray-800 flex items-center justify-between px-4 md:px-8 sticky top-0 z-10 flex-shrink-0">
+          <div className="flex items-center gap-3">
+            <button onClick={() => setSidebarOpen(p => !p)} className="md:hidden p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition">
+              <Menu className="w-5 h-5" />
+            </button>
+            <div className="hidden sm:flex items-center bg-[#121212] border border-gray-700 rounded-lg px-4 py-2 w-48 md:w-80 focus-within:border-ohmega-green transition">
+              <Search className="w-4 h-4 text-gray-500 flex-shrink-0" />
+              <input type="text" placeholder="Pesquisar eventos..." className="bg-transparent border-none text-white px-3 w-full outline-none text-sm" />
+            </div>
           </div>
-          <div className="flex items-center gap-5">
+          <div className="flex items-center gap-3 md:gap-5">
             <button className="relative text-gray-400 hover:text-white transition active:scale-90">
               <Bell className="w-6 h-6" />
               {overdueEvents > 0 && (
@@ -298,7 +303,7 @@ export default function Dashboard() {
           </div>
         </header>
 
-        <div className="p-8 space-y-8">
+        <div className="p-4 md:p-8 space-y-6 md:space-y-8">
           {profile?.role === 'public' ? (
             <div className="bg-yellow-900/20 border border-yellow-700/50 p-8 rounded-2xl text-yellow-500 flex flex-col items-center justify-center text-center mt-10 animate-fade-in-up">
               <Users className="w-16 h-16 mb-4 opacity-80" />
@@ -308,18 +313,18 @@ export default function Dashboard() {
           ) : (
             <>
               {/* Heading */}
-              <div className="flex justify-between items-end animate-fade-in-up">
+              <div className="flex justify-between items-start md:items-end animate-fade-in-up gap-3">
                 <div>
-                  <h1 className="text-3xl font-extrabold text-white tracking-tight">
+                  <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight">
                     Painel de Controle
                   </h1>
-                  <p className="text-gray-400 mt-1">Olá, <span className="text-ohmega-green font-bold">{profile?.name?.split(' ')[0] || 'parceiro'}</span> — confira o que está rolando. ⚡</p>
+                  <p className="text-gray-400 mt-1 text-sm md:text-base">Olá, <span className="text-ohmega-green font-bold">{profile?.name?.split(' ')[0] || 'parceiro'}</span> — confira o que está rolando. ⚡</p>
                 </div>
                 <button
                   onClick={() => navigate('/agenda')}
-                  className="flex items-center gap-2 px-4 py-2.5 bg-ohmega-green text-ohmega-dark font-bold rounded-xl hover:bg-emerald-400 hover:shadow-[0_0_18px_rgba(0,255,163,0.35)] transition-all hover:scale-105 active:scale-95"
+                  className="flex items-center gap-2 px-3 md:px-4 py-2 md:py-2.5 bg-ohmega-green text-ohmega-dark font-bold rounded-xl hover:bg-emerald-400 hover:shadow-[0_0_18px_rgba(0,255,163,0.35)] transition-all hover:scale-105 active:scale-95 text-sm flex-shrink-0"
                 >
-                  <Plus className="w-4 h-4" /> Criar Evento
+                  <Plus className="w-4 h-4" /> <span className="hidden sm:inline">Criar Evento</span>
                 </button>
               </div>
 

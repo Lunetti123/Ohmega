@@ -8,7 +8,7 @@ import ConfirmModal from '../components/ConfirmModal';
 import { useAI } from '../lib/AIContext';
 import {
   FolderKanban, Plus, X, Search, Trash2, ChevronRight,
-  Clock, Calendar, Sparkles, LayoutGrid, List,
+  Clock, Calendar, Sparkles, LayoutGrid, List, Menu,
   Pencil, Copy, UserCheck, ArrowLeft,
 } from 'lucide-react';
 
@@ -52,7 +52,7 @@ export default function Projetos() {
 
   const [profile, setProfile]             = useState<any>(null);
   const [loading, setLoading]             = useState(true);
-  const [sidebar, setSidebar]             = useState(true);
+  const [sidebar, setSidebar]             = useState(() => window.innerWidth >= 768);
   const [projects, setProjects]           = useState<any[]>([]);
   const [allUsers, setAllUsers]           = useState<any[]>([]);
   const [taskCounts, setTaskCounts]       = useState<Record<string, { total: number; done: number }>>({});
@@ -381,30 +381,35 @@ export default function Projetos() {
     <div className="min-h-screen bg-ohmega-dark text-white flex overflow-hidden">
       <Sidebar isOpen={sidebar} onToggle={() => setSidebar(p => !p)} active="pecas" profile={profile} />
 
-      <main className="flex-1 h-screen overflow-y-auto bg-[#121212]">
-        <div className="max-w-6xl mx-auto p-8">
+      <main className="flex-1 min-h-screen overflow-y-auto bg-[#121212]">
+        <div className="max-w-6xl mx-auto p-4 md:p-8">
 
           {/* Header */}
-          <div className="flex justify-between items-start mb-8 animate-fade-in-up flex-wrap gap-4">
-            <div>
-              <h1 className="text-3xl font-extrabold tracking-tight flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-ohmega-green/15 border border-ohmega-green/30 flex items-center justify-center">
-                  <FolderKanban className="w-5 h-5 text-ohmega-green" />
-                </div>
-                Projetos e Atividades
-              </h1>
-              <p className="text-gray-400 mt-2">Projetos, pesquisas, atividades e competições da equipe. 🔋</p>
+          <div className="flex justify-between items-start mb-6 md:mb-8 animate-fade-in-up flex-wrap gap-4">
+            <div className="flex items-start gap-3">
+              <button onClick={() => setSidebar(p => !p)} className="md:hidden p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition mt-0.5">
+                <Menu className="w-5 h-5" />
+              </button>
+              <div>
+                <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight flex items-center gap-3">
+                  <div className="w-9 h-9 md:w-10 md:h-10 rounded-xl bg-ohmega-green/15 border border-ohmega-green/30 flex items-center justify-center flex-shrink-0">
+                    <FolderKanban className="w-4 h-4 md:w-5 md:h-5 text-ohmega-green" />
+                  </div>
+                  Projetos e Atividades
+                </h1>
+                <p className="text-gray-400 mt-1 text-sm">Projetos, pesquisas, atividades e competições da equipe. 🔋</p>
+              </div>
             </div>
             {canManage && (
               <button onClick={openNewModal}
-                className="flex items-center gap-2 bg-ohmega-green text-ohmega-dark px-5 py-2.5 rounded-xl font-bold hover:bg-emerald-400 hover:shadow-[0_0_18px_rgba(0,255,163,0.35)] hover:scale-105 active:scale-95 transition-all">
+                className="flex items-center gap-2 bg-ohmega-green text-ohmega-dark px-4 md:px-5 py-2.5 rounded-xl font-bold hover:bg-emerald-400 hover:shadow-[0_0_18px_rgba(0,255,163,0.35)] hover:scale-105 active:scale-95 transition-all text-sm">
                 <Plus className="w-4 h-4" />Novo Registro
               </button>
             )}
           </div>
 
           {/* Stats por tipo — clicável para filtrar */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6 animate-fade-in-up">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4 mb-6 animate-fade-in-up">
             {typeCounts.map(t => (
               <button key={t.key}
                 onClick={() => setFilterType(filterType === t.key ? 'all' : t.key)}

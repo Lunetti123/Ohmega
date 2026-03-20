@@ -8,7 +8,7 @@ import ConfirmModal from '../components/ConfirmModal';
 import { useAI } from '../lib/AIContext';
 import {
   Plus, X, Megaphone, AlertTriangle, Info, Pin, Trash2,
-  Clock, Search, Sparkles, Circle, CheckCircle2, Bell,
+  Clock, Search, Sparkles, Circle, CheckCircle2, Bell, Menu,
 } from 'lucide-react';
 
 const TYPES = [
@@ -50,7 +50,7 @@ export default function Comunicados() {
 
   const [profile, setProfile]       = useState<any>(null);
   const [loading, setLoading]       = useState(true);
-  const [sidebar, setSidebar]       = useState(true);
+  const [sidebar, setSidebar]       = useState(() => window.innerWidth >= 768);
   const [items, setItems]           = useState<any[]>([]);
   const [showModal, setShowModal]   = useState(false);
   const [saving, setSaving]         = useState(false);
@@ -201,13 +201,17 @@ export default function Comunicados() {
     <div className="min-h-screen bg-ohmega-dark text-white flex overflow-hidden">
       <Sidebar isOpen={sidebar} onToggle={() => setSidebar(p => !p)} active="comunicados" profile={profile} />
 
-      <main className="flex-1 h-screen overflow-y-auto bg-[#121212]">
-        <div className="max-w-4xl mx-auto p-8">
+      <main className="flex-1 min-h-screen overflow-y-auto bg-[#121212]">
+        <div className="max-w-4xl mx-auto p-4 md:p-8">
 
           {/* Header */}
-          <div className="flex justify-between items-end mb-8 animate-fade-in-up flex-wrap gap-4">
-            <div>
-              <h1 className="text-3xl font-extrabold tracking-tight flex items-center gap-3">
+          <div className="flex justify-between items-start md:items-end mb-6 md:mb-8 animate-fade-in-up flex-wrap gap-4">
+            <div className="flex items-start gap-3">
+              <button onClick={() => setSidebar(p => !p)} className="md:hidden p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition mt-0.5">
+                <Menu className="w-5 h-5" />
+              </button>
+              <div>
+              <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight flex items-center gap-3 flex-wrap">
                 <div className="w-10 h-10 rounded-xl bg-ohmega-green/15 border border-ohmega-green/30 flex items-center justify-center">
                   <Megaphone className="w-5 h-5 text-ohmega-green" />
                 </div>
@@ -218,7 +222,8 @@ export default function Comunicados() {
                   </span>
                 )}
               </h1>
-              <p className="text-gray-400 mt-1">Avisos, informes e urgências da equipe. Fique por dentro! 📣</p>
+              <p className="text-gray-400 mt-1 text-sm">Avisos, informes e urgências da equipe. Fique por dentro! 📣</p>
+              </div>
             </div>
             {canCreate && (
               <button

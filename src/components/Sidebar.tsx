@@ -63,7 +63,6 @@ export default function Sidebar({ isOpen, onToggle, active, profile, comunicados
   useEffect(() => {
     if (!profile?.id) return;
 
-    // Busca comunicados não lidos (criados depois do último acesso à rota /comunicados)
     const lastSeen = localStorage.getItem('comunicados_last_seen') ?? '1970-01-01';
     supabase.from('comunicados').select('id', { count: 'exact' }).gt('created_at', lastSeen).then(({ count }) => {
       if (active === 'comunicados') {
@@ -74,7 +73,6 @@ export default function Sidebar({ isOpen, onToggle, active, profile, comunicados
       }
     });
 
-    // Realtime: novo comunicado → incrementa badge
     const channel = supabase
       .channel('sidebar-comunicados')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'comunicados' }, () => {
@@ -90,63 +88,89 @@ export default function Sidebar({ isOpen, onToggle, active, profile, comunicados
     navigate('/');
   };
 
+  // Fecha sidebar ao navegar (em mobile)
+  const goTo = (path: string) => {
+    navigate(path);
+    // Fecha em mobile (largura < 768px)
+    if (window.innerWidth < 768) onToggle();
+  };
+
   const badgeCount = comunicadosBadge ?? internalBadge;
   const canManageMembers = ['admin', 'developer', 'professora', 'secretario'].includes(profile?.role);
 
   return (
-    <aside
-      className={`bg-[#161616] border-r border-gray-800 flex flex-col flex-shrink-0 transition-all duration-300 ${isOpen ? 'w-64' : 'w-20'}`}
-    >
-      {/* Logo */}
-      <div className="h-20 flex items-center justify-between px-6 border-b border-gray-800 flex-shrink-0">
-        {isOpen && (
-          <span className="text-xl font-bold tracking-widest text-ohmega-green select-none">
-            OHMEGA
-          </span>
-        )}
-        <button
+    <>
+      {/* Backdrop — visível apenas em mobile quando sidebar aberta */}
+      {isOpen && (
+        <div
+          className="fixed inset-0 bg-black/60 z-40 md:hidden"
           onClick={onToggle}
-          className="text-gray-400 hover:text-white transition active:scale-90 ml-auto"
-        >
-          <Menu className="w-6 h-6" />
-        </button>
-      </div>
+        />
+      )}
 
-      {/* Nav */}
-      <nav className="flex-1 py-6 px-3 space-y-1 overflow-y-auto">
-        <NavItem icon={<Activity />}      text="Visão Geral"     isOpen={isOpen} active={active === 'dashboard'}   onClick={() => navigate('/dashboard')} />
-        <NavItem icon={<Megaphone />}     text="Comunicados"     isOpen={isOpen} active={active === 'comunicados'} onClick={() => navigate('/comunicados')} badge={badgeCount} />
-        <NavItem icon={<CalendarIcon />}  text="Agenda Oficial"  isOpen={isOpen} active={active === 'agenda'}      onClick={() => navigate('/agenda')} />
-        <NavItem icon={<Archive />}       text="Almoxarifado"    isOpen={isOpen} active={active === 'almoxarifado'} onClick={() => navigate('/almoxarifado')} />
-        <NavItem icon={<FolderKanban />}   text="Projetos e Atividades" isOpen={isOpen} active={active === 'pecas'}  onClick={() => navigate('/projetos')} />
-        <NavItem icon={<BarChart3 />}     text="Auditoria"       isOpen={isOpen} active={active === 'auditoria'}   onClick={() => navigate('/auditoria')} />
-        {canManageMembers && (
-          <NavItem icon={<Users />} text="Gerir Equipe" isOpen={isOpen} active={active === 'membros'} onClick={() => navigate('/membros')} />
-        )}
-        {profile?.role === 'developer' && (
-          <NavItem icon={<TrendingUp />} text="Stats IA" isOpen={isOpen} active={active === 'stats'} onClick={() => navigate('/stats')} />
-        )}
-      </nav>
+      <aside
+        className={[
+          'bg-[#161616] border-r border-gray-800 flex flex-col flex-shrink-0 transition-all duration-300',
+          // Mobile: posição fixa como drawer lateral
+          'fixed inset-y-0 left-0 z-50',
+          // Desktop: posição relativa no flex layout
+          'md:relative md:z-auto md:translate-x-0',
+          // Mobile: mostrar/esconder com translate
+          isOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0',
+          // Largura: aberto = 64, fechado em desktop = 20
+          isOpen ? 'w-64' : 'w-64 md:w-20',
+        ].join(' ')}
+      >
+        {/* Logo */}
+        <div className="h-16 md:h-20 flex items-center justify-between px-4 md:px-6 border-b border-gray-800 flex-shrink-0">
+          {isOpen && (
+            <span className="text-lg md:text-xl font-bold tracking-widest text-ohmega-green select-none">
+              OHMEGA
+            </span>
+          )}
+          <button
+            onClick={onToggle}
+            className="text-gray-400 hover:text-white transition active:scale-90 ml-auto"
+          >
+            <Menu className="w-5 h-5 md:w-6 md:h-6" />
+          </button>
+        </div>
 
-      {/* Footer */}
-      <div className="p-3 border-t border-gray-800 space-y-1 flex-shrink-0">
-        <NavItem icon={<Settings />} text="Configurações" isOpen={isOpen} active={active === 'profile'} onClick={() => navigate('/profile')} />
-        <button
-          onClick={handleLogout}
-          className={`flex items-center gap-4 w-full px-4 py-3 rounded-lg text-gray-400 hover:bg-red-500/10 hover:text-red-500 transition-all duration-150 active:scale-[0.97] select-none ${!isOpen ? 'justify-center' : ''}`}
-        >
-          <LogOut className="w-5 h-5 flex-shrink-0" />
-          {isOpen && <span className="font-semibold">Sair</span>}
-        </button>
-        {isOpen && (
-          <p className="text-[9px] text-gray-800 text-center pt-1 font-mono select-none">
-            Ohmega v3.0 · UFMT 2025
-          </p>
-        )}
-      </div>
-    </aside>
+        {/* Nav */}
+        <nav className="flex-1 py-4 md:py-6 px-3 space-y-1 overflow-y-auto">
+          <NavItem icon={<Activity />}      text="Visão Geral"          isOpen={isOpen} active={active === 'dashboard'}    onClick={() => goTo('/dashboard')} />
+          <NavItem icon={<Megaphone />}     text="Comunicados"          isOpen={isOpen} active={active === 'comunicados'}  onClick={() => goTo('/comunicados')} badge={badgeCount} />
+          <NavItem icon={<CalendarIcon />}  text="Agenda Oficial"       isOpen={isOpen} active={active === 'agenda'}       onClick={() => goTo('/agenda')} />
+          <NavItem icon={<Archive />}       text="Almoxarifado"         isOpen={isOpen} active={active === 'almoxarifado'} onClick={() => goTo('/almoxarifado')} />
+          <NavItem icon={<FolderKanban />}  text="Projetos e Atividades" isOpen={isOpen} active={active === 'pecas'}       onClick={() => goTo('/projetos')} />
+          <NavItem icon={<BarChart3 />}     text="Auditoria"            isOpen={isOpen} active={active === 'auditoria'}    onClick={() => goTo('/auditoria')} />
+          {canManageMembers && (
+            <NavItem icon={<Users />} text="Gerir Equipe" isOpen={isOpen} active={active === 'membros'} onClick={() => goTo('/membros')} />
+          )}
+          {profile?.role === 'developer' && (
+            <NavItem icon={<TrendingUp />} text="Stats IA" isOpen={isOpen} active={active === 'stats'} onClick={() => goTo('/stats')} />
+          )}
+        </nav>
+
+        {/* Footer */}
+        <div className="p-3 border-t border-gray-800 space-y-1 flex-shrink-0">
+          <NavItem icon={<Settings />} text="Configurações" isOpen={isOpen} active={active === 'profile'} onClick={() => goTo('/profile')} />
+          <button
+            onClick={handleLogout}
+            className={`flex items-center gap-4 w-full px-4 py-3 rounded-lg text-gray-400 hover:bg-red-500/10 hover:text-red-500 transition-all duration-150 active:scale-[0.97] select-none ${!isOpen ? 'justify-center' : ''}`}
+          >
+            <LogOut className="w-5 h-5 flex-shrink-0" />
+            {isOpen && <span className="font-semibold">Sair</span>}
+          </button>
+          {isOpen && (
+            <p className="text-[9px] text-gray-800 text-center pt-1 font-mono select-none">
+              Ohmega v3.0 · UFMT 2025
+            </p>
+          )}
+        </div>
+      </aside>
+    </>
   );
 }
 
-// re-export Package so consumers don't need to import separately
 export { Package };

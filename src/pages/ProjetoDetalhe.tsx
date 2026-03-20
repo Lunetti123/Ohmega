@@ -13,7 +13,7 @@ import {
   ArrowLeft, Plus, X, Users, CheckSquare, Clock, Paperclip,
   MessageSquare, Sparkles, Send, Trash2, Edit2, ChevronDown,
   FileText, Upload, Bot, Loader2, Brain, Bookmark, BookmarkCheck,
-  AlertTriangle, Lightbulb,
+  AlertTriangle, Lightbulb, Menu,
   Calendar, UserCheck, Settings, Square, SquareCheck,
 } from 'lucide-react';
 
@@ -213,7 +213,7 @@ export default function ProjetoDetalhe() {
 
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [sidebar, setSidebar] = useState(true);
+  const [sidebar, setSidebar] = useState(() => window.innerWidth >= 768);
   const [project, setProject] = useState<any>(null);
   const [tasks, setTasks] = useState<any[]>([]);
   const [members, setMembers] = useState<any[]>([]);
@@ -789,13 +789,18 @@ export default function ProjetoDetalhe() {
     <div className="min-h-screen bg-ohmega-dark text-white flex overflow-hidden">
       <Sidebar isOpen={sidebar} onToggle={() => setSidebar(p => !p)} active="pecas" profile={profile} />
 
-      <main className="flex-1 h-screen overflow-y-auto bg-[#121212]">
-        <div className="max-w-6xl mx-auto p-8">
+      <main className="flex-1 min-h-screen overflow-y-auto bg-[#121212]">
+        <div className="max-w-6xl mx-auto p-4 md:p-8">
 
           {/* Breadcrumb */}
-          <button onClick={() => nav('/projetos')} className="flex items-center gap-2 text-gray-400 hover:text-ohmega-green transition text-sm mb-6 active:scale-95">
-            <ArrowLeft className="w-4 h-4" />Voltar para Projetos
-          </button>
+          <div className="flex items-center gap-3 mb-4 md:mb-6">
+            <button onClick={() => setSidebar(p => !p)} className="md:hidden p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition">
+              <Menu className="w-5 h-5" />
+            </button>
+            <button onClick={() => nav('/projetos')} className="flex items-center gap-2 text-gray-400 hover:text-ohmega-green transition text-sm active:scale-95">
+              <ArrowLeft className="w-4 h-4" />Voltar para Projetos
+            </button>
+          </div>
 
           {/* Header do projeto */}
           <div className="bg-[#161616] border border-gray-800 rounded-2xl overflow-hidden shadow-xl mb-6 animate-fade-in-up">

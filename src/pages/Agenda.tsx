@@ -8,7 +8,7 @@ import ConfirmModal from '../components/ConfirmModal';
 import {
   Plus, ChevronLeft, ChevronRight, X, Clock, User as UserIcon,
   Trash2, MapPin, Repeat, Eye, Search, Check, CheckCheck,
-  AlertTriangle, Filter, Edit2, List, Calendar as CalendarIcon,
+  AlertTriangle, Filter, Edit2, List, Calendar as CalendarIcon, Menu,
   Users as UsersIcon, FolderKanban, ExternalLink,
 } from 'lucide-react';
 
@@ -59,7 +59,7 @@ export default function Agenda() {
 
   const [profile, setProfile]       = useState<any>(null);
   const [loading, setLoading]       = useState(true);
-  const [sidebar, setSidebar]       = useState(true);
+  const [sidebar, setSidebar]       = useState(() => window.innerWidth >= 768);
   const [rawEvents, setRawEvents]   = useState<any[]>([]);
   const [allMembers, setAllMembers] = useState<any[]>([]);
   const [eventMembers, setEventMembers] = useState<Record<string, any[]>>({});
@@ -367,15 +367,20 @@ export default function Agenda() {
     <div className="min-h-screen bg-ohmega-dark text-white flex overflow-hidden">
       <Sidebar isOpen={sidebar} onToggle={() => setSidebar(p => !p)} active="agenda" profile={profile} />
 
-      <main className="flex-1 h-screen overflow-y-auto bg-[#121212]">
-        <div className="p-8">
+      <main className="flex-1 min-h-screen overflow-y-auto bg-[#121212]">
+        <div className="p-4 md:p-8">
           {/* Header */}
-          <div className="mb-6 flex justify-between items-center flex-wrap gap-4 animate-fade-in-up">
-            <div>
-              <h1 className="text-3xl font-extrabold tracking-tight">Agenda Oficial 📅</h1>
-              <p className="text-gray-400 mt-1">Organize reuniões, prazos e entregas. Na fé e na organização! ⚡</p>
+          <div className="mb-6 flex justify-between items-start md:items-center flex-wrap gap-4 animate-fade-in-up">
+            <div className="flex items-start gap-3">
+              <button onClick={() => setSidebar(p => !p)} className="md:hidden p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition mt-0.5">
+                <Menu className="w-5 h-5" />
+              </button>
+              <div>
+                <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">Agenda Oficial 📅</h1>
+                <p className="text-gray-400 mt-1 text-sm">Organize reuniões, prazos e entregas. Na fé e na organização! ⚡</p>
+              </div>
             </div>
-            <div className="flex gap-3 flex-wrap">
+            <div className="flex gap-2 md:gap-3 flex-wrap">
               {/* Toggle de visualização */}
               <div className="flex bg-[#161616] border border-gray-700 rounded-xl overflow-hidden">
                 <button
@@ -434,9 +439,10 @@ export default function Agenda() {
 
           {/* ── MODO CALENDÁRIO ───────────────────────────── */}
           {viewMode === 'calendar' && (
-            <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 animate-fade-in-up">
+            <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 md:gap-6 animate-fade-in-up">
               {/* Calendário */}
               <div className="lg:col-span-3 bg-[#161616] border border-gray-800 rounded-2xl shadow-xl overflow-hidden">
+
                 <div className="p-5 border-b border-gray-800 flex justify-between items-center bg-[#1a1a1a]">
                   <h3 className="text-lg font-bold">{moNames[mo]} {yr}</h3>
                   <div className="flex gap-2">
@@ -449,12 +455,13 @@ export default function Agenda() {
                     </button>
                   </div>
                 </div>
-                <div className="grid grid-cols-7 bg-[#121212] border-b border-gray-800">
+                <div className="overflow-x-auto">
+                <div className="min-w-[420px] grid grid-cols-7 bg-[#121212] border-b border-gray-800">
                   {['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map(d => (
                     <div key={d} className="py-3 text-center text-[10px] font-bold text-gray-600 uppercase tracking-wider border-r border-gray-800 last:border-0">{d}</div>
                   ))}
                 </div>
-                <div className="grid grid-cols-7 auto-rows-[110px]">
+                <div className="min-w-[420px] grid grid-cols-7 auto-rows-[80px] md:auto-rows-[110px]">
                   {Array.from({ length: fd }, (_, i) => <div key={`e${i}`} className="bg-[#0e0e0e] border-b border-r border-gray-800/30" />)}
                   {Array.from({ length: dm }, (_, i) => {
                     const d = i + 1;
@@ -495,6 +502,7 @@ export default function Agenda() {
                     );
                   })}
                 </div>
+                </div>{/* /overflow-x-auto */}
               </div>
 
               {/* Painel lateral */}

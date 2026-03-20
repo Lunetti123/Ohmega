@@ -351,7 +351,7 @@ export default function AIAssistantPanel() {
   };
 
   return (
-    <div className={`fixed right-0 top-0 h-screen w-[400px] max-w-full z-[150] bg-[#161616] border-l border-gray-800 flex flex-col transform transition-transform duration-300 ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}>
+    <div className={`fixed right-0 top-0 h-[100dvh] w-full sm:w-[400px] max-w-full z-[150] bg-[#161616] border-l border-gray-800 flex flex-col transform transition-transform duration-300 ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}>
 
       {/* Header */}
       <div className="p-4 border-b border-gray-800 flex items-center gap-3 flex-shrink-0">

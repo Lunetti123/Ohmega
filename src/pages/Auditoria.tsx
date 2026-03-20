@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import Sidebar from '../components/Sidebar';
-import { BarChart3, Search } from 'lucide-react';
+import { BarChart3, Search, Menu } from 'lucide-react';
 
 const ACTION_ICONS: Record<string, string> = {
   'Criou evento': '📅', 'Apagou evento': '🗑️', 'Alterou status': '🔄',
@@ -29,7 +29,7 @@ function Auditoria() {
   const nav = useNavigate();
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [sidebar, setSidebar] = useState(true);
+  const [sidebar, setSidebar] = useState(() => window.innerWidth >= 768);
   const [logs, setLogs] = useState<any[]>([]);
   const [search, setSearch] = useState('');
   const [filterAction, setFilterAction] = useState('all');
@@ -95,23 +95,28 @@ function Auditoria() {
     <div className="min-h-screen bg-ohmega-dark text-white flex overflow-hidden">
       <Sidebar isOpen={sidebar} onToggle={() => setSidebar(p => !p)} active="auditoria" profile={profile} />
 
-      <main className="flex-1 h-screen overflow-y-auto bg-[#121212]">
-        <div className="p-8 max-w-5xl mx-auto">
-            {/* Header */}
-          <div className="mb-8 animate-fade-in-up flex items-start justify-between gap-4 flex-wrap">
-            <div>
-              <h1 className="text-3xl font-extrabold tracking-tight flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-purple-500/15 border border-purple-500/30 flex items-center justify-center">
-                  <BarChart3 className="w-5 h-5 text-purple-400" />
-                </div>
-                Auditoria do Sistema
-              </h1>
-              <p className="text-gray-400 mt-1">Histórico completo de ações. Quem fez o quê e quando.</p>
+      <main className="flex-1 min-h-screen overflow-y-auto bg-[#121212]">
+        <div className="p-4 md:p-8 max-w-5xl mx-auto">
+          {/* Header */}
+          <div className="mb-6 md:mb-8 animate-fade-in-up flex items-start justify-between gap-4 flex-wrap">
+            <div className="flex items-center gap-3">
+              <button onClick={() => setSidebar(p => !p)} className="md:hidden p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition">
+                <Menu className="w-5 h-5" />
+              </button>
+              <div>
+                <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight flex items-center gap-3">
+                  <div className="w-9 h-9 md:w-10 md:h-10 rounded-xl bg-purple-500/15 border border-purple-500/30 flex items-center justify-center flex-shrink-0">
+                    <BarChart3 className="w-4 h-4 md:w-5 md:h-5 text-purple-400" />
+                  </div>
+                  Auditoria do Sistema
+                </h1>
+                <p className="text-gray-400 mt-1 text-sm">Histórico completo de ações. Quem fez o quê e quando.</p>
+              </div>
             </div>
           </div>
 
           {/* Stats */}
-          <div className="grid grid-cols-3 gap-4 mb-6 animate-fade-in-up">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6 animate-fade-in-up">
             {[
               { label: 'Total de ações',    value: logs.length,                                                      color: 'text-ohmega-green', bg: 'bg-ohmega-green/10 border-ohmega-green/20' },
               { label: 'Usuários ativos',   value: new Set(logs.map(l => l.user_name)).size,                         color: 'text-blue-400',     bg: 'bg-blue-500/10 border-blue-500/20' },
