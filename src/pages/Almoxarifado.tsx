@@ -1,0 +1,328 @@
+import { useEffect, useState, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { supabase } from '../lib/supabase';
+import { logAudit } from '../lib/audit';
+import Sidebar from '../components/Sidebar';
+import ToastContainer, { useToast } from '../components/Toast';
+import ConfirmModal from '../components/ConfirmModal';
+import { Archive, Plus, Search, X, Trash2, Edit2, MapPin, Hash, AlertTriangle, Download } from 'lucide-react';
+
+const STATES = [
+  { key: 'disponivel',  label: 'Disponível',  color: 'text-green-400',  bg: 'bg-green-500/10',  border: 'border-green-500/25' },
+  { key: 'em_uso',      label: 'Em Uso',      color: 'text-blue-400',   bg: 'bg-blue-500/10',   border: 'border-blue-500/25' },
+  { key: 'danificado',  label: 'Danificado',  color: 'text-red-400',    bg: 'bg-red-500/10',    border: 'border-red-500/25' },
+  { key: 'descartado',  label: 'Descartado',  color: 'text-gray-500',   bg: 'bg-gray-500/10',   border: 'border-gray-500/25' },
+];
+
+function getStateCfg(state: string) {
+  return STATES.find(s => s.key === state) ?? STATES[0];
+}
+
+const EMPTY = { name: '', description: '', quantity: 1, location: '', state: 'disponivel' };
+
+export default function Almoxarifado() {
+  const nav = useNavigate();
+  const { toasts, addToast, removeToast } = useToast();
+
+  const [profile, setProfile]   = useState<any>(null);
+  const [loading, setLoading]   = useState(true);
+  const [sidebar, setSidebar]   = useState(true);
+  const [items, setItems]       = useState<any[]>([]);
+  const [search, setSearch]     = useState('');
+  const [filterState, setFilterState] = useState('all');
+  const [showModal, setShowModal] = useState(false);
+  const [editItem, setEditItem]   = useState<any>(null);
+  const [form, setForm]           = useState({ ...EMPTY });
+  const [saving, setSaving]       = useState(false);
+  const [confirmDel, setConfirmDel] = useState<string | null>(null);
+
+  const fetchAll = useCallback(async () => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) { nav('/login'); return; }
+    const { data: up, error } = await supabase.from('users').select('*').eq('id', session.user.id).single();
+    if (error || !up) { await supabase.auth.signOut(); nav('/login'); return; }
+    if (up.name === 'Usuário Sem Nome' || !up.name) up.name = session.user.email?.split('@')[0] ?? '';
+    setProfile(up);
+
+    const { data, error: err } = await supabase
+      .from('inventory_items')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (err) {
+      console.warn('Tabela inventory_items não encontrada. Crie-a no Supabase.');
+      setItems([]);
+    } else {
+      setItems(data ?? []);
+    }
+    setLoading(false);
+  }, [nav]);
+
+  useEffect(() => { fetchAll(); }, [fetchAll]);
+
+  const canManage = profile?.role !== 'public';
+
+  const handleSave = async () => {
+    if (!form.name) return;
+    setSaving(true);
+    try {
+      if (editItem) {
+        await supabase.from('inventory_items').update({
+          name: form.name, description: form.description || null,
+          quantity: form.quantity, location: form.location || null,
+          state: form.state, updated_at: new Date().toISOString(),
+        }).eq('id', editItem.id);
+        await logAudit('Editou item', 'Item: ' + form.name, 'inventory', editItem.id);
+        addToast('Circuito atualizado! ✏️');
+      } else {
+        const { data } = await supabase.from('inventory_items').insert({
+          name: form.name, description: form.description || null,
+          quantity: form.quantity, location: form.location || null,
+          state: form.state, created_by: profile.id,
+        }).select().single();
+        await logAudit('Adicionou item', 'Item: ' + form.name, 'inventory', data?.id);
+        addToast('Peça catalogada no circuito! 📦');
+      }
+      setShowModal(false);
+      setEditItem(null);
+      setForm({ ...EMPTY });
+      fetchAll();
+    } catch (e: any) {
+      addToast('🔥 Fusível queimado! ' + e.message, 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!confirmDel) return;
+    await supabase.from('inventory_items').delete().eq('id', confirmDel);
+    await logAudit('Removeu item', 'ID: ' + confirmDel, 'inventory', confirmDel);
+    setConfirmDel(null);
+    addToast('Item removido.', 'warning');
+    fetchAll();
+  };
+
+  const exportCSV = () => {
+    const header = ['Nome', 'Descrição', 'Quantidade', 'Estado', 'Localização', 'Data de Cadastro'];
+    const rows = items.map(i => [
+      `"${i.name ?? ''}"`,
+      `"${i.description ?? ''}"`,
+      i.quantity ?? 0,
+      `"${getStateCfg(i.state).label}"`,
+      `"${i.location ?? ''}"`,
+      new Date(i.created_at).toLocaleDateString('pt-BR'),
+    ].join(','));
+    const csv = [header.join(','), ...rows].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `inventario-ohmega-${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    addToast('Inventário exportado! 📊');
+  };
+
+  const lowStockItems = items.filter(i => i.state === 'disponivel' && i.quantity <= 2 && i.quantity > 0);
+
+  const openEdit = (item: any) => {
+    setForm({ name: item.name, description: item.description ?? '', quantity: item.quantity, location: item.location ?? '', state: item.state });
+    setEditItem(item);
+    setShowModal(true);
+  };
+
+  const filtered = items.filter(it => {
+    const matchSearch = !search || it.name?.toLowerCase().includes(search.toLowerCase()) || it.description?.toLowerCase().includes(search.toLowerCase()) || it.location?.toLowerCase().includes(search.toLowerCase());
+    const matchState  = filterState === 'all' || it.state === filterState;
+    return matchSearch && matchState;
+  });
+
+  const stats = STATES.map(s => ({ ...s, count: items.filter(i => i.state === s.key).length }));
+
+  if (loading) return (
+    <div className="h-screen bg-ohmega-dark flex flex-col items-center justify-center text-ohmega-green gap-4">
+      <div className="w-12 h-12 border-4 border-ohmega-green border-t-transparent animate-spin rounded-full" />
+      <p className="font-semibold tracking-widest text-sm uppercase">Verificando o estoque de elétrons...</p>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-ohmega-dark text-white flex overflow-hidden">
+      <Sidebar isOpen={sidebar} onToggle={() => setSidebar(p => !p)} active="almoxarifado" profile={profile} />
+
+      <main className="flex-1 h-screen overflow-y-auto bg-[#121212]">
+        <div className="max-w-5xl mx-auto p-8">
+          {/* Header */}
+          <div className="flex justify-between items-end mb-8 animate-fade-in-up flex-wrap gap-4">
+            <div>
+              <h1 className="text-3xl font-extrabold tracking-tight flex items-center gap-3">
+                <Archive className="w-8 h-8 text-ohmega-green" />Almoxarifado
+              </h1>
+              <p className="text-gray-400 mt-1">Peças, ferramentas e materiais do lab. Controle o que tem e onde tá. 🔧</p>
+            </div>
+            <div className="flex gap-2">
+              <button onClick={exportCSV}
+                className="flex items-center gap-2 bg-[#1e1e1e] border border-gray-700 text-gray-300 px-4 py-2.5 rounded-xl font-bold hover:border-gray-500 hover:text-white transition-all text-sm active:scale-95">
+                <Download className="w-4 h-4" />Exportar CSV
+              </button>
+              {canManage && (
+                <button
+                  onClick={() => { setForm({ ...EMPTY }); setEditItem(null); setShowModal(true); }}
+                  className="flex items-center gap-2 bg-ohmega-green text-ohmega-dark px-5 py-2.5 rounded-xl font-bold hover:bg-emerald-400 hover:shadow-[0_0_18px_rgba(0,255,163,0.35)] hover:scale-105 active:scale-95 transition-all"
+                >
+                  <Plus className="w-4 h-4" />Adicionar Item
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Stats */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8 animate-fade-in-up">
+            {stats.map(s => (
+              <div key={s.key} onClick={() => setFilterState(filterState === s.key ? 'all' : s.key)}
+                className={`${s.bg} border ${s.border} rounded-2xl p-4 text-center cursor-pointer hover:scale-[1.02] active:scale-[0.98] transition-all ${filterState === s.key ? 'ring-2 ring-offset-1 ring-offset-[#121212]' : ''}`}
+                style={{}}
+              >
+                <p className={`text-2xl font-extrabold ${s.color}`}>{s.count}</p>
+                <p className="text-xs text-gray-400 font-bold uppercase mt-1">{s.label}</p>
+              </div>
+            ))}
+          </div>
+
+          {/* Alerta estoque baixo */}
+          {lowStockItems.length > 0 && (
+            <div className="bg-yellow-500/5 border border-yellow-500/25 rounded-2xl p-4 mb-6 animate-fade-in-up">
+              <div className="flex items-center gap-2 mb-3">
+                <AlertTriangle className="w-4 h-4 text-yellow-400" />
+                <h4 className="font-bold text-yellow-400 text-sm">Estoque baixo ({lowStockItems.length} {lowStockItems.length === 1 ? 'item' : 'itens'})</h4>
+              </div>
+              <div className="flex gap-2 flex-wrap">
+                {lowStockItems.map(item => (
+                  <span key={item.id} className="text-xs bg-yellow-500/10 border border-yellow-500/20 text-yellow-300 px-2.5 py-1 rounded-lg font-bold">
+                    {item.name} ({item.quantity} restante{item.quantity !== 1 ? 's' : ''})
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Busca */}
+          <div className="flex gap-4 mb-6 animate-fade-in-up flex-wrap">
+            <div className="relative flex-1 min-w-[200px]">
+              <Search className="w-4 h-4 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text" value={search} onChange={e => setSearch(e.target.value)}
+                placeholder="Buscar por nome, descrição ou localização..."
+                className="w-full bg-[#161616] border border-gray-700 rounded-xl pl-9 pr-4 py-3 text-sm focus:border-ohmega-green outline-none transition"
+              />
+            </div>
+          </div>
+
+          {/* Grid de itens */}
+          {filtered.length === 0 && (
+            <div className="text-center py-20 animate-fade-in-up">
+              <Archive className="w-16 h-16 text-gray-700 mx-auto mb-4" />
+              <p className="text-gray-500 text-lg font-bold">Almoxarifado vazio</p>
+              <p className="text-gray-600 text-sm mt-1">{canManage ? 'Adicione o primeiro item clicando em "Adicionar Item".' : 'Nenhum item cadastrado ainda.'}</p>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {filtered.map((item, idx) => {
+              const state = getStateCfg(item.state);
+              const qtyColor = item.quantity === 0 ? 'text-red-400' : item.quantity <= 2 ? 'text-yellow-400' : 'text-ohmega-green';
+              return (
+                <div
+                  key={item.id}
+                  className={`bg-[#161616] border border-gray-800 rounded-2xl p-5 shadow-xl hover:border-gray-700 transition-all hover:scale-[1.01] animate-fade-in-up flex flex-col gap-3`}
+                  style={{ animationDelay: `${idx * 0.04}s` }}
+                >
+                  <div className="flex justify-between items-start">
+                    <h3 className="font-extrabold text-base text-white truncate flex-1 mr-2">{item.name}</h3>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full flex-shrink-0 ${state.bg} border ${state.border} ${state.color}`}>{state.label}</span>
+                  </div>
+
+                  {item.description && <p className="text-xs text-gray-500 leading-relaxed">{item.description}</p>}
+
+                  <div className="flex gap-4 text-xs text-gray-500 flex-wrap">
+                    <span className={`flex items-center gap-1 font-bold ${qtyColor}`}>
+                      <Hash className="w-3 h-3" />Qtd: {item.quantity}
+                      {item.quantity === 0 && <AlertTriangle className="w-3 h-3 text-red-400 ml-0.5" />}
+                    </span>
+                    {item.location && <span className="flex items-center gap-1"><MapPin className="w-3 h-3" />{item.location}</span>}
+                  </div>
+
+                  {canManage && (
+                    <div className="flex gap-2 mt-1 pt-3 border-t border-gray-800">
+                      <button onClick={() => openEdit(item)} className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/25 text-xs font-bold hover:bg-blue-500/20 transition-all active:scale-95">
+                        <Edit2 className="w-3.5 h-3.5" />Editar
+                      </button>
+                      <button onClick={() => setConfirmDel(item.id)} className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl bg-red-500/10 text-red-400 border border-red-500/25 text-xs font-bold hover:bg-red-500/20 transition-all active:scale-95">
+                        <Trash2 className="w-3.5 h-3.5" />Remover
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </main>
+
+      {/* Modal criar/editar */}
+      {showModal && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={() => { setShowModal(false); setEditItem(null); }}>
+          <div className="bg-[#1e1e1e] border border-gray-700 rounded-2xl w-full max-w-md shadow-2xl animate-scale-in" onClick={e => e.stopPropagation()}>
+            <div className="p-6 border-b border-gray-800 flex justify-between items-center">
+              <h2 className="text-xl font-bold">{editItem ? '✏️ Editar Item' : '📦 Novo Item'}</h2>
+              <button onClick={() => { setShowModal(false); setEditItem(null); }} className="text-gray-400 hover:text-white transition active:scale-90"><X className="w-6 h-6" /></button>
+            </div>
+            <div className="p-6 space-y-4">
+              <input type="text" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Nome do item *" className="w-full bg-[#121212] border border-gray-700 rounded-xl px-4 py-3 focus:border-ohmega-green outline-none transition" />
+              <textarea value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="Descrição (opcional)" rows={2} className="w-full bg-[#121212] border border-gray-700 rounded-xl px-4 py-3 focus:border-ohmega-green outline-none transition resize-none" />
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-xs font-semibold text-gray-400 mb-1 block">Quantidade</label>
+                  <input type="number" min={0} value={form.quantity} onChange={e => setForm({ ...form, quantity: parseInt(e.target.value) || 0 })} className="w-full bg-[#121212] border border-gray-700 rounded-xl px-4 py-3 focus:border-ohmega-green outline-none transition text-white" />
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-gray-400 mb-1 block">Localização</label>
+                  <input type="text" value={form.location} onChange={e => setForm({ ...form, location: e.target.value })} placeholder="Ex: Gaveta 3" className="w-full bg-[#121212] border border-gray-700 rounded-xl px-4 py-3 focus:border-ohmega-green outline-none transition" />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-gray-400 mb-2 block">Estado</label>
+                <div className="grid grid-cols-2 gap-2">
+                  {STATES.map(s => (
+                    <button key={s.key} type="button" onClick={() => setForm({ ...form, state: s.key })}
+                      className={`py-2.5 rounded-xl text-xs font-bold border transition-all active:scale-95 ${form.state === s.key ? `${s.color} ${s.bg} ${s.border}` : 'text-gray-500 border-gray-800 hover:border-gray-600'}`}>
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <button onClick={handleSave} disabled={saving || !form.name} className="w-full bg-ohmega-green text-ohmega-dark py-3 rounded-xl font-bold hover:bg-emerald-400 transition-all disabled:opacity-50 active:scale-[0.98]">
+                {saving ? 'Salvando...' : editItem ? 'Salvar Alterações ✏️' : 'Adicionar Item 📦'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
+      <ConfirmModal
+        open={!!confirmDel}
+        title="Remover Item"
+        message="O item será removido permanentemente do almoxarifado. Confirma?"
+        confirmLabel="Remover"
+        danger
+        onConfirm={handleDelete}
+        onCancel={() => setConfirmDel(null)}
+      />
+    </div>
+  );
+}
