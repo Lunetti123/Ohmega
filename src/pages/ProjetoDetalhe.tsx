@@ -61,7 +61,8 @@ const REP_TONES = [
 
 const SUG_CATEGORIES = [
   { key: 'geral',           label: 'Visão Geral',       emoji: '🌐', desc: 'Sugestões amplas sobre o projeto',       longDesc: 'Análise abrangente cobrindo gestão, equipe, tarefas e prazos.' },
-  { key: 'tarefas_criticas',label: 'Tarefas Críticas',  emoji: '🚨', desc: 'Cria as tarefas mais urgentes agora',    longDesc: 'A IA analisa o projeto e propõe as tarefas mais críticas para criar diretamente no kanban.' },
+  { key: 'criticas',        label: 'Críticas',          emoji: '🚨', desc: 'Pontos críticos, bloqueios e urgências', longDesc: 'A IA identifica riscos críticos, bloqueios ativos e pontos que podem travar o projeto.' },
+  { key: 'tarefas',         label: 'Tarefas',           emoji: '📋', desc: 'Gera e cria tarefas para o projeto',     longDesc: 'A IA propõe as tarefas que deveriam existir no projeto e as cria direto no kanban.' },
   { key: 'autogestao',      label: 'Autogerenciamento', emoji: '⚙️', desc: 'Como a equipe pode se organizar melhor', longDesc: 'Metodologias, processos, reuniões e fluxo de trabalho interno.' },
   { key: 'agenda',          label: 'Agenda / Prazos',   emoji: '📅', desc: 'Análise do cronograma e datas',          longDesc: 'Avalia prazos, tarefas atrasadas e realismo do cronograma.' },
   { key: 'equipe',          label: 'Equipe',             emoji: '👥', desc: 'Dinâmica e distribuição de trabalho',   longDesc: 'Distribuição de responsabilidades, colaboração e carga por membro.' },
@@ -108,9 +109,12 @@ function buildSuggestionPrompt(category: string, level: string, ctx: string): st
   };
   const catPrompt: Record<string, string> = {
     geral:            'Gere sugestões amplas cobrindo todos os aspectos do projeto.',
-    tarefas_criticas: `Você é um gestor de projetos especializado. Analise o projeto e identifique as 5 a 8 tarefas MAIS CRÍTICAS que precisam existir agora.
-Pense: o que está faltando? O que vai travar o projeto? O que tem maior impacto?
-PRIMEIRO escreva uma análise rápida de 2-3 linhas. DEPOIS retorne EXATAMENTE este JSON (sem nada antes ou depois):
+    criticas: `Você é um gestor de projetos experiente. Analise este projeto e identifique os PONTOS CRÍTICOS: bloqueios ativos, riscos iminentes, dependências não resolvidas, membros sobrecarregados, prazos impossíveis.
+Seja direto e honesto. Liste cada ponto crítico com: 🔴 título do problema + explicação do impacto + sugestão de como resolver.
+NÃO crie tarefas — apenas aponte os problemas críticos com clareza.`,
+    tarefas: `Você é um gestor de projetos especializado. Analise o projeto e identifique as 5 a 8 tarefas que DEVERIAM EXISTIR mas ainda não existem (ou que precisam ser criadas).
+Pense: o que está faltando para o projeto avançar? Quais entregas estão sem tarefa?
+PRIMEIRO escreva 2-3 linhas de análise. DEPOIS retorne EXATAMENTE este JSON (sem nada antes ou depois):
 {"action":"create_tasks","tasks":[{"title":"...","description":"...","priority":"alta|media|baixa","estimated_hours":4,"due_date":null}]}`,
     autogestao:       'Foque em como a equipe pode melhorar sua auto-organização, processos e metodologia de trabalho.',
     agenda:           'Analise os prazos e cronograma. Sugira ajustes realistas, redistribuição de datas e como evitar atrasos.',
@@ -746,8 +750,8 @@ export default function ProjetoDetalhe() {
       const catLabel = SUG_CATEGORIES.find(c => c.key === sugCategory)?.label ?? sugCategory;
       const title = `Sugestões (${catLabel}) — ${project.title}`;
 
-      // Detectar tarefas críticas no response
-      if (sugCategory === 'tarefas_criticas') {
+      // Detectar tarefas a criar no response
+      if (sugCategory === 'tarefas') {
         const parsed = tryParseTaskCreation(content);
         if (parsed) setPendingCriticalTasks(parsed);
       } else {
@@ -1417,9 +1421,9 @@ export default function ProjetoDetalhe() {
                     )}
                     {currentReport && !generatingSug && aiSub === 'sugestoes' && <ReportResultCard rep={currentReport} onBookmark={toggleBookmark} bookmarkLoading={bookmarkLoading} />}
                     {pendingCriticalTasks && pendingCriticalTasks.length > 0 && !generatingSug && aiSub === 'sugestoes' && (
-                      <div className="bg-red-500/5 border border-red-500/30 rounded-2xl p-4">
-                        <p className="text-sm font-bold text-red-400 mb-3 flex items-center gap-2">
-                          🚨 {pendingCriticalTasks.length} tarefas críticas identificadas
+                      <div className="bg-ohmega-green/5 border border-ohmega-green/30 rounded-2xl p-4">
+                        <p className="text-sm font-bold text-purple-400 mb-3 flex items-center gap-2">
+                          📋 {pendingCriticalTasks.length} tarefas propostas pela IA
                         </p>
                         <ul className="space-y-1 mb-4">
                           {pendingCriticalTasks.map((t: any, i: number) => (
@@ -1433,8 +1437,8 @@ export default function ProjetoDetalhe() {
                         </ul>
                         <button
                           onClick={() => { createTasksFromAI(pendingCriticalTasks); setPendingCriticalTasks(null); }}
-                          className="w-full py-2.5 bg-red-500 text-white rounded-xl text-sm font-bold hover:bg-red-400 transition active:scale-[0.98]">
-                          ✅ Criar {pendingCriticalTasks.length} tarefas críticas no kanban
+                          className="w-full py-2.5 bg-ohmega-green text-ohmega-dark rounded-xl text-sm font-bold hover:bg-emerald-400 transition active:scale-[0.98]">
+                          ✅ Criar {pendingCriticalTasks.length} tarefas no kanban
                         </button>
                       </div>
                     )}
