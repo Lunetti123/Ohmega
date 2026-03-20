@@ -3,7 +3,15 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { logAudit } from '../lib/audit';
 import Sidebar from '../components/Sidebar';
-import { Save, Camera, Lock, User as UserIcon, Mail, Shield, CalendarDays } from 'lucide-react';
+import {
+  Save, Camera, Lock, User as UserIcon, Mail, Shield, CalendarDays,
+  Bell, BellOff, BellRing, Menu, Loader2,
+} from 'lucide-react';
+import {
+  isPushSupported, getPushPermission, requestPushPermission,
+  subscribeToPush, unsubscribeFromPush, hasPushSubscription,
+  setEmailNotification, showLocalNotification,
+} from '../lib/notifications';
 
 function Profile() {
   const navigate = useNavigate();
@@ -12,7 +20,7 @@ function Profile() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [isError, setIsError] = useState(false);
-  const [isSidebarOpen, setSidebarOpen] = useState(true);
+  const [isSidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 768);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -25,6 +33,14 @@ function Profile() {
   const [originalName, setOriginalName] = useState('');
   const [originalJoined, setOriginalJoined] = useState('');
   const isDirty = name !== originalName || joinedProjectAt !== originalJoined;
+
+  // Notificações
+  const [pushPermission, setPushPermission] = useState<string>('default');
+  const [pushActive, setPushActive] = useState(false);
+  const [emailNotif, setEmailNotif] = useState(false);
+  const [togglingPush, setTogglingPush] = useState(false);
+  const [togglingEmail, setTogglingEmail] = useState(false);
+  const [notifMsg, setNotifMsg] = useState('');
 
   // Seção de troca de senha
   const [showPasswordSection, setShowPasswordSection] = useState(false);
@@ -67,6 +83,13 @@ function Profile() {
       setAvatarUrl(userProfile.avatar_url || '');
       setJoinedProjectAt(userProfile.joined_project_at || '');
       setOriginalJoined(userProfile.joined_project_at || '');
+      setEmailNotif(userProfile.notif_email ?? false);
+
+      // Estado atual do push
+      setPushPermission(getPushPermission());
+      const active = await hasPushSubscription();
+      setPushActive(active);
+
       setLoading(false);
     }
     fetchUser();
@@ -186,6 +209,56 @@ function Profile() {
   };
 
 
+  const handleTogglePush = async () => {
+    if (!profile) return;
+    setTogglingPush(true);
+    setNotifMsg('');
+    try {
+      if (pushActive) {
+        // Desativar
+        await unsubscribeFromPush(profile.id);
+        await supabase.from('users').update({ notif_push: false }).eq('id', profile.id);
+        setPushActive(false);
+        setNotifMsg('Notificações do site desativadas.');
+      } else {
+        // Ativar — pedir permissão se necessário
+        const permission = await requestPushPermission();
+        setPushPermission(permission);
+        if (permission !== 'granted') {
+          setNotifMsg('Permissão negada. Você precisa liberar nas configurações do navegador.');
+          setTogglingPush(false);
+          return;
+        }
+        const ok = await subscribeToPush(profile.id);
+        if (ok) {
+          await supabase.from('users').update({ notif_push: true }).eq('id', profile.id);
+          setPushActive(true);
+          setNotifMsg('Notificações ativadas! 🔔');
+          showLocalNotification('Ohmega ⚡', 'Notificações ativadas com sucesso! Você será avisado das novidades.', '/dashboard');
+        } else {
+          setNotifMsg('Não foi possível ativar. Verifique se o site está com HTTPS e tente novamente.');
+        }
+      }
+    } finally {
+      setTogglingPush(false);
+    }
+  };
+
+  const handleToggleEmail = async () => {
+    if (!profile) return;
+    setTogglingEmail(true);
+    setNotifMsg('');
+    const next = !emailNotif;
+    const ok = await setEmailNotification(profile.id, next);
+    if (ok) {
+      setEmailNotif(next);
+      setNotifMsg(next ? 'Notificações por e-mail ativadas! ✉️' : 'Notificações por e-mail desativadas.');
+    } else {
+      setNotifMsg('Erro ao salvar preferência de e-mail.');
+    }
+    setTogglingEmail(false);
+  };
+
   const getRoleBadge = (role: string) => {
     switch(role) {
       case 'developer': return { label: 'Desenvolvedor', color: 'text-purple-400 bg-purple-400/10 border-purple-400/30' };
@@ -209,12 +282,17 @@ function Profile() {
       <Sidebar isOpen={isSidebarOpen} onToggle={() => setSidebarOpen(p => !p)} active="profile" profile={profile} />
 
       {/* Main */}
-      <main className="flex-1 h-screen overflow-y-auto bg-[#121212]">
-        <div className="max-w-4xl mx-auto p-8">
-          
-          <div className="mb-8">
-            <h1 className="text-3xl font-extrabold tracking-tight">Configurações de Perfil ⚙️</h1>
-            <p className="text-gray-400 mt-1">Gerencie suas informações, foto e senha. Tudo na palma da mão (ou do mouse).</p>
+      <main className="flex-1 min-h-screen overflow-y-auto bg-[#121212]">
+        <div className="max-w-4xl mx-auto p-4 md:p-8">
+
+          <div className="mb-6 md:mb-8 flex items-center gap-3">
+            <button onClick={() => setSidebarOpen(p => !p)} className="md:hidden p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition">
+              <Menu className="w-5 h-5" />
+            </button>
+            <div>
+              <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">Configurações de Perfil ⚙️</h1>
+              <p className="text-gray-400 mt-1 text-sm">Gerencie suas informações, foto, senha e notificações.</p>
+            </div>
           </div>
 
           {/* Card do Avatar */}
@@ -345,6 +423,82 @@ function Profile() {
               </button>
             </div>
           </form>
+
+          {/* ── Notificações ─────────────────────────────── */}
+          <div className="bg-[#161616] border border-gray-800 rounded-2xl p-6 md:p-8 shadow-xl mb-8">
+            <h3 className="text-xl font-bold mb-1 flex items-center gap-2">
+              <BellRing className="w-5 h-5 text-ohmega-green" />
+              Notificações
+            </h3>
+            <p className="text-gray-500 text-sm mb-6">Escolha como deseja ser avisado sobre comunicados, tarefas e novidades da equipe.</p>
+
+            <div className="space-y-4">
+              {/* Push do site */}
+              <div className="flex items-center justify-between gap-4 p-4 rounded-xl border border-gray-700 bg-[#121212]">
+                <div className="flex items-start gap-3">
+                  <div className={`p-2 rounded-lg ${pushActive ? 'bg-ohmega-green/10 border border-ohmega-green/20' : 'bg-gray-800 border border-gray-700'}`}>
+                    {pushActive ? <Bell className="w-5 h-5 text-ohmega-green" /> : <BellOff className="w-5 h-5 text-gray-500" />}
+                  </div>
+                  <div>
+                    <p className="font-semibold text-sm text-white">Notificações do Site</p>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      {!isPushSupported()
+                        ? 'Seu navegador não suporta notificações push.'
+                        : pushPermission === 'denied'
+                          ? '🚫 Permissão bloqueada — libere nas configurações do navegador.'
+                          : pushActive
+                            ? 'Você receberá alertas mesmo com o site fechado.'
+                            : 'Receba alertas de comunicados, tarefas e eventos no seu dispositivo.'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={handleTogglePush}
+                  disabled={togglingPush || !isPushSupported() || pushPermission === 'denied'}
+                  className={`flex-shrink-0 relative w-12 h-6 rounded-full transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed ${pushActive ? 'bg-ohmega-green' : 'bg-gray-700'}`}
+                >
+                  {togglingPush
+                    ? <Loader2 className="w-3.5 h-3.5 animate-spin text-white absolute top-1 left-1/2 -translate-x-1/2" />
+                    : <span className={`absolute top-1 w-4 h-4 bg-white rounded-full shadow transition-all duration-300 ${pushActive ? 'left-7' : 'left-1'}`} />
+                  }
+                </button>
+              </div>
+
+              {/* E-mail */}
+              <div className="flex items-center justify-between gap-4 p-4 rounded-xl border border-gray-700 bg-[#121212]">
+                <div className="flex items-start gap-3">
+                  <div className={`p-2 rounded-lg ${emailNotif ? 'bg-blue-500/10 border border-blue-500/20' : 'bg-gray-800 border border-gray-700'}`}>
+                    <Mail className={`w-5 h-5 ${emailNotif ? 'text-blue-400' : 'text-gray-500'}`} />
+                  </div>
+                  <div>
+                    <p className="font-semibold text-sm text-white">Notificações por E-mail</p>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      {emailNotif
+                        ? `Avisos serão enviados para ${userEmail}`
+                        : 'Receba resumos e avisos importantes direto no seu e-mail.'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={handleToggleEmail}
+                  disabled={togglingEmail}
+                  className={`flex-shrink-0 relative w-12 h-6 rounded-full transition-all duration-300 disabled:opacity-50 ${emailNotif ? 'bg-blue-500' : 'bg-gray-700'}`}
+                >
+                  {togglingEmail
+                    ? <Loader2 className="w-3.5 h-3.5 animate-spin text-white absolute top-1 left-1/2 -translate-x-1/2" />
+                    : <span className={`absolute top-1 w-4 h-4 bg-white rounded-full shadow transition-all duration-300 ${emailNotif ? 'left-7' : 'left-1'}`} />
+                  }
+                </button>
+              </div>
+            </div>
+
+            {/* Mensagem de feedback */}
+            {notifMsg && (
+              <p className={`mt-4 text-sm text-center py-2 px-4 rounded-xl border ${notifMsg.includes('negada') || notifMsg.includes('Erro') ? 'bg-red-500/10 text-red-400 border-red-500/20' : 'bg-ohmega-green/10 text-ohmega-green border-ohmega-green/20'}`}>
+                {notifMsg}
+              </p>
+            )}
+          </div>
 
           {/* Troca de Senha */}
           <div className="bg-[#161616] border border-gray-800 rounded-2xl p-8 shadow-xl">
