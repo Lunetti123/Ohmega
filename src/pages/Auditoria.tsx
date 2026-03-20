@@ -44,6 +44,7 @@ function Auditoria() {
       if (!session) { nav('/login'); return; }
       const { data: up, error } = await supabase.from('users').select('*').eq('id', session.user.id).single();
       if (error || !up) { await supabase.auth.signOut(); nav('/login'); return; }
+      if (up.role === 'public') { nav('/dashboard'); return; }
       if (up.name === 'Usuário Sem Nome' || !up.name) up.name = session.user.email?.split('@')[0] || '';
       setProfile(up);
       const { data: auditData } = await supabase.from('audit_log').select('*').order('created_at', { ascending: false }).range(0, 49);

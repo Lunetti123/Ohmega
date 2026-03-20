@@ -293,6 +293,7 @@ export default function ProjetoDetalhe() {
     if (!session) { nav('/login'); return; }
     const { data: up, error: upe } = await supabase.from('users').select('*').eq('id', session.user.id).single();
     if (upe || !up) { await supabase.auth.signOut(); nav('/login'); return; }
+    if (up.role === 'public') { nav('/dashboard'); return; }
     if (up.name === 'Usuário Sem Nome' || !up.name) up.name = session.user.email?.split('@')[0] ?? '';
     setProfile(up);
 
