@@ -5,69 +5,140 @@ import { chatCompletionWithHistory } from '../lib/openai';
 import type { ChatMessage } from '../lib/openai';
 import { useAI } from '../lib/AIContext';
 import SimpleMarkdown from './SimpleMarkdown';
-import { X, Plus, Send, ChevronDown, ChevronRight, Loader2, Sparkles, Users, User } from 'lucide-react';
+import { X, Plus, Send, ChevronDown, ChevronRight, Loader2, Sparkles, Users, User, FileText, CheckCircle2, AlertCircle } from 'lucide-react';
 
-// ── System Prompts ──────────────────────────────────────────────────────────
-function buildBaseContext(projects: any[]) {
-  if (!projects.length) return '';
-  const ativos = projects.filter(p => p.status === 'ativo');
-  const summary = projects.slice(0, 5).map(p => `- ${p.title} (${p.status}, ${p.type})`).join('\n');
-  return `\n\nContexto atual do projeto Ohmega:\n${summary}\nTotal de projetos ativos: ${ativos.length}`;
+// ── Construção do contexto ──────────────────────────────────────────────────
+function buildContext(projects: any[], members: any[]) {
+  const projectsList = projects.length
+    ? projects.slice(0, 8).map(p => `- "${p.title}" (id: ${p.id}, status: ${p.status}, tipo: ${p.type})`).join('\n')
+    : '- Nenhum projeto cadastrado';
+
+  const membersList = members.length
+    ? members.map(m => `- "${m.name}" (id: ${m.id}, cargo: ${m.role})`).join('\n')
+    : '- Nenhum membro cadastrado';
+
+  return `\n\n═══ CONTEXTO DO SISTEMA OHMEGA ═══\nProjetos existentes:\n${projectsList}\n\nMembros da equipe (use os IDs para atribuição):\n${membersList}\n═══════════════════════════════════`;
 }
 
-const SYSTEM_PROMPTS: Record<string, (data?: any, projects?: any[]) => string> = {
-  general: (_data, projects = []) =>
-    `Você é o Ω Assistente do Projeto Ohmega, uma plataforma de gestão da equipe de Engenharia Elétrica da UFMT.
-Ajude os membros com dúvidas sobre o projeto, gestão de tarefas, organização e engenharia.
-Responda em português brasileiro. Seja direto, útil e amigável. Use markdown para formatar quando apropriado.
-Você AJUDA — não toma decisões por conta própria. Sempre confirme antes de sugerir mudanças importantes.${buildBaseContext(projects)}`,
+// ── System prompt principal ─────────────────────────────────────────────────
+function buildMainSystemPrompt(projects: any[], members: any[]): string {
+  const ctx = buildContext(projects, members);
+  return `Você é o Ω Assistente Executivo do Projeto Ohmega — equipe de Engenharia Elétrica da UFMT.
 
-  group: (_data, projects = []) =>
-    `Você é o Ω Assistente compartilhado do Projeto Ohmega — equipe de Engenharia Elétrica da UFMT.
-Este é o chat em grupo, visível para todos os membros da equipe. Vários membros podem conversar aqui.
-Você tem contexto completo sobre o projeto e responde para quem perguntou, sempre em português brasileiro.
-Seja claro, colaborativo e mantenha o foco no Ohmega.${buildBaseContext(projects)}`,
+VOCÊ TEM PODER DE AÇÃO DIRETA. Quando o usuário fornecer informações suficientes, você CRIA as coisas no sistema imediatamente — não fica pedindo confirmação do que já foi explicado.
 
-  project: (data, projects = []) => {
-    let base = `Você é o Ω Assistente do Projeto Ohmega. Você está auxiliando sobre um projeto específico.
-Projeto: ${data?.name ?? 'Desconhecido'}
-Status: ${data?.status ?? '-'}
-Descrição: ${data?.description ?? 'Não informada'}
-Responda em português brasileiro com foco neste projeto.${buildBaseContext(projects)}`;
-    if (data?.systemHint) base += `\n\n${data.systemHint}`;
-    return base;
-  },
+REGRAS ABSOLUTAS:
+1. Se o usuário já explicou algo, NÃO repita a pergunta. Aja com o que tem.
+2. Só pergunte o que está GENUINAMENTE faltando e impede a ação.
+3. Quando receber uma ata de reunião, processe TUDO de uma vez.
+4. Responda sempre em português brasileiro.
+5. Para ações no sistema, retorne EXATAMENTE o JSON abaixo (nada antes, nada depois do bloco JSON):
 
-  form_project: (data) =>
-    `Você é o Ω Assistente do Projeto Ohmega. O usuário quer ajuda para preencher um formulário de criação de projeto.
-Quando tiver informações suficientes, retorne EXATAMENTE este JSON (sem markdown, sem texto extra):
-{"action":"fill_form","form_id":"${data?.formId ?? 'new_project'}","fields":{"title":"...","description":"...","type":"...","priority":"alta|media|baixa"}}
-Campos disponíveis: title, description, type (ex: projeto, atividade, pesquisa, competicao), priority (alta, media, baixa).
-Antes de retornar o JSON, converse com o usuário para entender o projeto. Responda em português.`,
+REGRAS ANTI-ALUCINAÇÃO (INVIOLÁVEIS — nunca quebre estas regras):
+- NUNCA confirme que executou algo que não foi processado via JSON.
+- NUNCA invente ou adivinhe IDs de membros, projetos ou tarefas — use SOMENTE os IDs exatos da lista acima.
+- Se um nome mencionado NÃO existir na lista de membros cadastrados, SEMPRE pergunte antes de agir:
+  → "Não encontrei '[nome]' na lista de membros cadastrados. O que prefere? (1) Deixar a tarefa sem responsável, (2) Atribuir a [membro mais parecido da lista], (3) Outra pessoa da lista."
+- Se o usuário pedir para inserir alguém não cadastrado (ex: "coloca Geovana mesmo sem perfil"):
+  → RECUSE educadamente: "Não é possível atribuir '[nome]' pois ela/ele não está cadastrado(a) no sistema. O sistema só aceita membros da lista. Posso deixar sem responsável ou você escolhe quem da lista?"
+- NUNCA alucine que criou, atualizou ou excluiu algo — só confirme o que for executado via JSON.
 
-  form_team: (data) =>
-    `Você é o Ω Assistente do Projeto Ohmega. O usuário quer ajuda para criar uma nova equipe.
-Quando tiver informações suficientes, retorne EXATAMENTE este JSON (sem markdown, sem texto extra):
-{"action":"fill_form","form_id":"${data?.formId ?? 'new_team'}","fields":{"name":"...","description":"..."}}
-Campos: name (nome da equipe), description (descrição opcional).
-Converse primeiro para entender o propósito da equipe. Responda em português.`,
+{"action":"execute","items":[
+  {"type":"create_project","title":"...","description":"...","status":"planejamento","priority":"media","project_type":"projeto|atividade|pesquisa|competicao"},
+  {"type":"create_task","project_id":"id_existente_ou_omita","project_title":"titulo_se_novo","title":"...","description":"...","priority":"alta|media|baixa","assigned_to_id":"id_do_membro_ou_omita","assigned_to_name":"nome_ou_omita","due_date":"YYYY-MM-DD_ou_omita"},
+  {"type":"create_comunicado","title":"...","body":"...","comunicado_type":"info|aviso|urgente"},
+  {"type":"ask","questions":["pergunta 1 genuinamente necessária"]}
+],"summary":"O que foi feito e o que precisa de mais informação."}
 
-  form_task: (data) =>
-    `Você é o Ω Assistente do Projeto Ohmega. O usuário quer ajuda para criar uma nova tarefa.
-Quando tiver informações suficientes, retorne EXATAMENTE este JSON (sem markdown, sem texto extra):
-{"action":"fill_form","form_id":"${data?.formId ?? 'new_task'}","fields":{"title":"...","description":"...","priority":"alta|media|baixa"}}
-Campos: title, description, priority (alta, media, baixa).
-Converse para entender a tarefa. Responda em português.`,
-};
-
-function buildSystemPrompt(contextType: string, contextData?: any, projects?: any[]): string {
-  const fn = SYSTEM_PROMPTS[contextType] ?? SYSTEM_PROMPTS.general;
-  return fn(contextData, projects ?? []);
+Se NÃO houver ações (apenas conversa), responda normalmente em markdown — sem JSON.${ctx}`;
 }
 
-function tryParseFormFill(text: string): { action: string; form_id: string; fields: Record<string, string> } | null {
+function buildProjectSystemPrompt(projectData: any, projects: any[], members: any[]): string {
+  const ctx = buildContext(projects, members);
+  return `Você é o Ω Assistente do Projeto Ohmega. Auxiliando sobre um projeto específico.
+Projeto: ${projectData?.name ?? 'Desconhecido'}
+Status: ${projectData?.status ?? '-'}
+Descrição: ${projectData?.description ?? 'Não informada'}
+
+Você tem poder de criar tarefas, comunicados e fazer atribuições neste projeto.
+Para ações, use o mesmo JSON de "execute" descrito abaixo quando precisar agir.
+Responda em português brasileiro.${ctx}`;
+}
+
+function buildFormSystemPrompt(formId: string, projects: any[], members: any[]): string {
+  const ctx = buildContext(projects, members);
+  const formMap: Record<string, string> = {
+    new_project: `Você ajuda a preencher um formulário de PROJETO. Quando tiver informações suficientes, retorne:
+{"action":"fill_form","form_id":"${formId}","fields":{"title":"...","description":"...","type":"projeto|atividade|pesquisa|competicao","priority":"alta|media|baixa"}}`,
+    new_team: `Você ajuda a preencher um formulário de EQUIPE. Quando tiver informações suficientes, retorne:
+{"action":"fill_form","form_id":"${formId}","fields":{"name":"...","description":"..."}}`,
+    new_task: `Você ajuda a preencher um formulário de TAREFA. Quando tiver informações suficientes, retorne:
+{"action":"fill_form","form_id":"${formId}","fields":{"title":"...","description":"...","priority":"alta|media|baixa"}}`,
+    new_comunicado: `Você ajuda a redigir um COMUNICADO. Quando tiver informações suficientes, retorne:
+{"action":"fill_form","form_id":"${formId}","fields":{"title":"...","body":"..."}}`,
+  };
+
+  const instruction = formMap[formId] ?? formMap['new_project'];
+  return `Você é o Ω Assistente do Projeto Ohmega. ${instruction}
+Se o usuário já explicou o conteúdo, preencha IMEDIATAMENTE sem fazer perguntas desnecessárias.
+Responda em português brasileiro.${ctx}`;
+}
+
+function buildSystemPrompt(contextType: string, contextData: any, projects: any[], members: any[]): string {
+  if (contextType === 'project') return buildProjectSystemPrompt(contextData, projects, members);
+  if (contextType.startsWith('form_') || contextType.startsWith('new_')) {
+    return buildFormSystemPrompt(contextData?.formId ?? contextType.replace('form_', 'new_'), projects, members);
+  }
+  return buildMainSystemPrompt(projects, members);
+}
+
+// ── Parsers de resposta ─────────────────────────────────────────────────────
+interface AIActionItem {
+  type: 'create_project' | 'create_task' | 'create_comunicado' | 'ask';
+  // create_project
+  title?: string;
+  description?: string;
+  status?: string;
+  priority?: string;
+  project_type?: string;
+  // create_task
+  project_id?: string;
+  project_title?: string;
+  assigned_to_id?: string;
+  assigned_to_name?: string;
+  due_date?: string;
+  // create_comunicado
+  body?: string;
+  comunicado_type?: string;
+  // ask
+  questions?: string[];
+}
+
+interface AIExecuteResponse {
+  action: 'execute';
+  items: AIActionItem[];
+  summary?: string;
+}
+
+interface AIFillResponse {
+  action: 'fill_form';
+  form_id: string;
+  fields: Record<string, string>;
+}
+
+function tryParseExecute(text: string): AIExecuteResponse | null {
   try {
-    const match = text.match(/\{[\s\S]*"action"\s*:\s*"fill_form"[\s\S]*\}/);
+    const match = text.match(/\{[\s\S]*?"action"\s*:\s*"execute"[\s\S]*?\}/);
+    if (!match) return null;
+    const parsed = JSON.parse(match[0]);
+    if (parsed.action === 'execute' && Array.isArray(parsed.items)) return parsed;
+    return null;
+  } catch { return null; }
+}
+
+function tryParseFormFill(text: string): AIFillResponse | null {
+  try {
+    const match = text.match(/\{[\s\S]*?"action"\s*:\s*"fill_form"[\s\S]*?\}/);
     if (!match) return null;
     const parsed = JSON.parse(match[0]);
     if (parsed.action === 'fill_form' && parsed.form_id && parsed.fields) return parsed;
@@ -80,21 +151,23 @@ type ChatMode = 'personal' | 'group';
 export default function AIAssistantPanel() {
   const { isOpen, closePanel, currentSessionId, setCurrentSessionId, panelContext, applyFormFill } = useAI();
 
-  const [profile, setProfile]       = useState<any>(null);
-  const [sessions, setSessions]     = useState<any[]>([]);
-  const [messages, setMessages]     = useState<any[]>([]);
-  const [input, setInput]           = useState('');
-  const [sending, setSending]       = useState(false);
+  const [profile, setProfile]         = useState<any>(null);
+  const [sessions, setSessions]       = useState<any[]>([]);
+  const [messages, setMessages]       = useState<any[]>([]);
+  const [input, setInput]             = useState('');
+  const [sending, setSending]         = useState(false);
   const [showSessions, setShowSessions] = useState(false);
-  const [pendingFill, setPendingFill] = useState<{ form_id: string; fields: Record<string, string> } | null>(null);
-  const [chatMode, setChatMode]     = useState<ChatMode>('personal');
+  const [pendingFill, setPendingFill] = useState<AIFillResponse | null>(null);
+  const [chatMode, setChatMode]       = useState<ChatMode>('personal');
   const [groupSession, setGroupSession] = useState<any | null>(null);
-  const [projects, setProjects]     = useState<any[]>([]);
+  const [projects, setProjects]       = useState<any[]>([]);
+  const [allMembers, setAllMembers]   = useState<any[]>([]);
+  const [execResult, setExecResult]   = useState<{ created: string[]; questions: string[] } | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef    = useRef<HTMLTextAreaElement>(null);
 
-  // Carregar perfil + projetos para contexto
+  // Carregar perfil + projetos + membros para contexto
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (!session) return;
@@ -102,8 +175,11 @@ export default function AIAssistantPanel() {
         if (data) setProfile(data);
       });
     });
-    supabase.from('projects').select('id,title,status,type').order('created_at', { ascending: false }).limit(10).then(({ data }) => {
+    supabase.from('projects').select('id,title,status,type').order('created_at', { ascending: false }).limit(20).then(({ data }) => {
       if (data) setProjects(data);
+    });
+    supabase.from('users').select('id,name,role').not('role', 'eq', 'public').order('name').then(({ data }) => {
+      if (data) setAllMembers(data);
     });
   }, []);
 
@@ -120,7 +196,6 @@ export default function AIAssistantPanel() {
   }, [profile]);
 
   const loadGroupSession = useCallback(async () => {
-    // Busca ou cria a sessão de grupo global
     const { data: existing } = await supabase
       .from('ai_sessions')
       .select('*')
@@ -129,13 +204,9 @@ export default function AIAssistantPanel() {
       .limit(1)
       .single();
 
-    if (existing) {
-      setGroupSession(existing);
-      return existing;
-    }
-
+    if (existing) { setGroupSession(existing); return existing; }
     if (!profile) return null;
-    // Criar sessão de grupo se não existir
+
     const { data: created } = await supabase.from('ai_sessions').insert({
       user_id: profile.id,
       user_name: profile.name,
@@ -156,10 +227,10 @@ export default function AIAssistantPanel() {
     if (data) setMessages(data);
   }, []);
 
-  // Quando abre o painel
   useEffect(() => {
     if (!isOpen || !profile) return;
     setPendingFill(null);
+    setExecResult(null);
 
     if (chatMode === 'group') {
       loadGroupSession().then(gs => { if (gs) loadMessages(gs.id); });
@@ -174,7 +245,6 @@ export default function AIAssistantPanel() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, profile, chatMode]);
 
-  // Quando contexto muda (form context), criar nova sessão pessoal
   useEffect(() => {
     if (!isOpen || !profile || !panelContext) return;
     if (panelContext.type !== 'general') {
@@ -184,7 +254,7 @@ export default function AIAssistantPanel() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [panelContext?.type, panelContext?.id]);
 
-  // Realtime para mensagens
+  // Realtime
   useEffect(() => {
     const activeSessionId = chatMode === 'group' ? groupSession?.id : currentSessionId;
     if (!activeSessionId) return;
@@ -222,6 +292,7 @@ export default function AIAssistantPanel() {
       setCurrentSessionId(data.id);
       setMessages([]);
       setPendingFill(null);
+      setExecResult(null);
     }
     await loadSessions();
   }
@@ -230,13 +301,122 @@ export default function AIAssistantPanel() {
     setCurrentSessionId(sessionId);
     setShowSessions(false);
     setPendingFill(null);
+    setExecResult(null);
     await loadMessages(sessionId);
   }
 
-  // Auto-scroll
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, sending]);
+
+  // ── Executor de ações da IA ─────────────────────────────────────────────
+  async function executeActions(response: AIExecuteResponse): Promise<{ created: string[]; questions: string[] }> {
+    const created: string[] = [];
+    const questions: string[] = [];
+    const newProjectMap: Record<string, string> = {}; // title → id
+
+    // 1. Criar projetos
+    for (const item of response.items) {
+      if (item.type !== 'create_project' || !item.title) continue;
+      const { data, error } = await supabase.from('projects').insert({
+        title: item.title,
+        description: item.description ?? '',
+        status: item.status ?? 'planejamento',
+        priority: item.priority ?? 'media',
+        type: item.project_type ?? 'projeto',
+        created_by: profile?.id,
+        created_by_name: profile?.name,
+      }).select('id').single();
+      if (!error && data) {
+        newProjectMap[item.title.toLowerCase()] = data.id;
+        created.push(`Projeto criado: "${item.title}"`);
+        await logAudit('Criou projeto via IA', item.title, 'project', data.id);
+        // Recarregar projetos
+        supabase.from('projects').select('id,title,status,type').order('created_at', { ascending: false }).limit(20).then(({ data: p }) => {
+          if (p) setProjects(p);
+        });
+      }
+    }
+
+    // 2. Criar tarefas
+    for (const item of response.items) {
+      if (item.type !== 'create_task' || !item.title) continue;
+
+      // Resolver project_id
+      let resolvedProjectId = item.project_id;
+      if (!resolvedProjectId && item.project_title) {
+        // Verificar projetos recém-criados
+        resolvedProjectId = newProjectMap[item.project_title.toLowerCase()];
+        // Buscar nos projetos existentes (fuzzy)
+        if (!resolvedProjectId) {
+          const found = projects.find(p =>
+            p.title.toLowerCase().includes(item.project_title!.toLowerCase()) ||
+            item.project_title!.toLowerCase().includes(p.title.toLowerCase())
+          );
+          resolvedProjectId = found?.id;
+        }
+      }
+
+      if (!resolvedProjectId) {
+        questions.push(`Qual projeto associar à tarefa "${item.title}"?`);
+        continue;
+      }
+
+      // Resolver assigned_to pelo nome se não tiver ID
+      let assignedId = item.assigned_to_id;
+      let assignedName = item.assigned_to_name;
+      if (assignedName && !assignedId) {
+        const found = allMembers.find(m =>
+          m.name.toLowerCase().includes(assignedName!.toLowerCase()) ||
+          assignedName!.toLowerCase().includes(m.name.toLowerCase().split(' ')[0])
+        );
+        if (found) { assignedId = found.id; assignedName = found.name; }
+      }
+
+      const { error } = await supabase.from('project_tasks').insert({
+        project_id: resolvedProjectId,
+        title: item.title,
+        description: item.description ?? '',
+        priority: item.priority ?? 'media',
+        status: 'pendente',
+        assigned_to: assignedId ?? null,
+        assigned_to_name: assignedName ?? null,
+        due_date: item.due_date ?? null,
+        task_type: 'tarefa',
+      });
+      if (!error) {
+        const who = assignedName ? ` → ${assignedName}` : '';
+        created.push(`Tarefa criada: "${item.title}"${who}`);
+        await logAudit('Criou tarefa via IA', item.title, 'task');
+      }
+    }
+
+    // 3. Criar comunicados
+    for (const item of response.items) {
+      if (item.type !== 'create_comunicado' || !item.title) continue;
+      const { error } = await supabase.from('comunicados').insert({
+        title: item.title,
+        body: item.body ?? '',
+        type: item.comunicado_type ?? 'info',
+        created_by: profile?.id,
+        created_by_name: profile?.name,
+        is_pinned: false,
+      });
+      if (!error) {
+        created.push(`Comunicado publicado: "${item.title}"`);
+        await logAudit('Criou comunicado via IA', item.title, 'announcement');
+      }
+    }
+
+    // 4. Coletar perguntas
+    for (const item of response.items) {
+      if (item.type === 'ask' && item.questions) {
+        questions.push(...item.questions);
+      }
+    }
+
+    return { created, questions };
+  }
 
   const handleSend = async () => {
     const isGroup = chatMode === 'group';
@@ -247,8 +427,8 @@ export default function AIAssistantPanel() {
     setInput('');
     setSending(true);
     setPendingFill(null);
+    setExecResult(null);
 
-    // Inserir mensagem do usuário com nome (para grupo)
     await supabase.from('ai_messages').insert({
       session_id: activeSessionId,
       role: 'user',
@@ -258,7 +438,6 @@ export default function AIAssistantPanel() {
 
     const session = isGroup ? groupSession : sessions.find(s => s.id === activeSessionId);
 
-    // Atualizar título da sessão pessoal após 1ª mensagem
     if (!isGroup) {
       if (session?.title === 'Nova conversa' || session?.title?.startsWith('Contexto:')) {
         const newTitle = userText.slice(0, 40);
@@ -268,7 +447,6 @@ export default function AIAssistantPanel() {
       }
     }
 
-    // Carregar histórico
     const { data: allMsgs } = await supabase
       .from('ai_messages')
       .select('*')
@@ -279,12 +457,13 @@ export default function AIAssistantPanel() {
 
     try {
       const ctxType   = isGroup ? 'group' : (session?.context_type ?? panelContext?.type ?? 'general');
-      const sysPrompt = buildSystemPrompt(ctxType, panelContext?.data, projects);
+      const sysPrompt = isGroup
+        ? buildMainSystemPrompt(projects, allMembers).replace('Você é o Ω Assistente Executivo', 'Você é o Ω Assistente compartilhado (chat em grupo, todos os membros veem).\nÉ um chat colaborativo')
+        : buildSystemPrompt(ctxType, panelContext?.data, projects, allMembers);
 
-      // Para grupo, incluir nome do remetente no histórico
       const chatHistory: ChatMessage[] = [
         { role: 'system', content: sysPrompt },
-        ...currentMsgs.slice(-12).map((m: any) => ({
+        ...currentMsgs.slice(-14).map((m: any) => ({
           role: m.role as 'user' | 'assistant',
           content: isGroup && m.role === 'user' && m.sender_name
             ? `[${m.sender_name}]: ${m.content}`
@@ -292,19 +471,48 @@ export default function AIAssistantPanel() {
         })),
       ];
 
-      const { content, tokens_input, tokens_output } = await chatCompletionWithHistory(chatHistory);
+      const { content, tokens_input, tokens_output } = await chatCompletionWithHistory(chatHistory, 2000);
 
-      await supabase.from('ai_messages').insert({
-        session_id: activeSessionId,
-        role: 'assistant',
-        content,
-        tokens_used: tokens_input + tokens_output,
-      });
+      // Verificar tipo de resposta
+      const executeResponse = tryParseExecute(content);
+      const fillResponse    = !executeResponse ? tryParseFormFill(content) : null;
+
+      if (executeResponse) {
+        // Executar ações no banco
+        const result = await executeActions(executeResponse);
+        setExecResult(result);
+
+        // Montar mensagem de resultado para salvar
+        const lines: string[] = [];
+        if (executeResponse.summary) lines.push(executeResponse.summary);
+        if (result.created.length) {
+          lines.push(`\n✅ **Ações executadas:**\n${result.created.map(c => `- ${c}`).join('\n')}`);
+        }
+        if (result.questions.length) {
+          lines.push(`\n❓ **Preciso de mais informações:**\n${result.questions.map(q => `- ${q}`).join('\n')}`);
+        }
+        const displayContent = lines.join('\n') || 'Ações executadas com sucesso!';
+
+        await supabase.from('ai_messages').insert({
+          session_id: activeSessionId,
+          role: 'assistant',
+          content: displayContent,
+          tokens_used: tokens_input + tokens_output,
+        });
+      } else {
+        await supabase.from('ai_messages').insert({
+          session_id: activeSessionId,
+          role: 'assistant',
+          content,
+          tokens_used: tokens_input + tokens_output,
+        });
+        if (fillResponse) setPendingFill(fillResponse);
+      }
 
       await supabase.from('ai_usage').insert({
         user_id: profile.id,
         user_name: profile.name,
-        action: isGroup ? 'group_chat' : 'chat',
+        action: isGroup ? 'group_chat' : (executeResponse ? 'execute_actions' : 'chat'),
         tokens_input,
         tokens_output,
         model: 'gpt-4o-mini',
@@ -313,10 +521,6 @@ export default function AIAssistantPanel() {
       });
 
       await logAudit('Usou IA', isGroup ? 'Chat em Grupo' : `Sessão: ${session?.title ?? 'nova'}`, 'ai_session', activeSessionId);
-
-      const fill = tryParseFormFill(content);
-      if (fill) setPendingFill(fill);
-
       await loadMessages(activeSessionId);
     } catch (e: any) {
       await supabase.from('ai_messages').insert({
@@ -350,6 +554,20 @@ export default function AIAssistantPanel() {
     return labels[panelContext.type] ?? panelContext.type;
   };
 
+  // ── Sugestões iniciais ──────────────────────────────────────────────────
+  const suggestions = panelContext?.type === 'project'
+    ? ['Gere um relatório de progresso', 'Crie tarefas para a próxima sprint', 'Quais são os riscos deste projeto?', 'Atribua as tarefas pendentes para os membros']
+    : panelContext?.type?.startsWith('form_')
+    ? ['Preencha o formulário com base no que descrevi', 'Sugira um nome e objetivo']
+    : chatMode === 'group'
+    ? ['Qual o status dos projetos ativos?', 'Resuma o progresso da equipe']
+    : [
+        '📋 Cole aqui a ata da reunião para eu processar tudo',
+        'Crie um projeto de pesquisa sobre painéis solares',
+        'Quais membros têm tarefas em aberto?',
+        'Publique um comunicado sobre a próxima reunião',
+      ];
+
   return (
     <div className={`fixed right-0 top-0 h-[100dvh] w-full sm:w-[400px] max-w-full z-[150] bg-[#161616] border-l border-gray-800 flex flex-col transform transition-transform duration-300 ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}>
 
@@ -360,7 +578,10 @@ export default function AIAssistantPanel() {
         </div>
         <div className="flex-1 min-w-0">
           <p className="font-bold text-white text-sm leading-tight">IA Assistente</p>
-          {contextLabel() && <p className="text-[10px] text-ohmega-green truncate">{contextLabel()}</p>}
+          {contextLabel()
+            ? <p className="text-[10px] text-ohmega-green truncate">{contextLabel()}</p>
+            : <p className="text-[10px] text-gray-600">{allMembers.length} membros · {projects.length} projetos</p>
+          }
         </div>
         {chatMode === 'personal' && (
           <button onClick={createNewSession} title="Nova conversa"
@@ -430,53 +651,33 @@ export default function AIAssistantPanel() {
       {/* Mensagens */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
         {messages.length === 0 && !sending && (
-          <div className="py-6 px-1">
-            <div className="text-center mb-6">
+          <div className="py-4 px-1">
+            <div className="text-center mb-5">
               <div className="w-12 h-12 rounded-xl bg-ohmega-green/10 border border-ohmega-green/20 flex items-center justify-center mx-auto mb-3">
                 <Sparkles className="w-6 h-6 text-ohmega-green opacity-60" />
               </div>
               <p className="text-sm font-bold text-gray-400">
-                {chatMode === 'group' ? 'Chat em grupo' : 'Ω Assistente'}
+                {chatMode === 'group' ? 'Chat em grupo' : 'Ω Assistente Executivo'}
               </p>
-              <p className="text-xs text-gray-700 mt-1">
-                {chatMode === 'group' ? 'Todos os membros veem e participam' : 'Pergunte qualquer coisa'}
+              <p className="text-xs text-gray-600 mt-1">
+                {chatMode === 'group' ? 'Todos veem e participam' : 'Age diretamente no sistema — cole uma ata ou peça uma ação'}
               </p>
             </div>
-            {/* Sugestões contextuais */}
+
+            {/* Botão destaque: Processar Ata */}
+            {chatMode === 'personal' && (
+              <button
+                onClick={() => setInput('📋 ATA DA REUNIÃO:\n\n')}
+                className="w-full mb-3 flex items-center gap-2 py-3 px-4 rounded-xl bg-ohmega-green/10 border border-ohmega-green/30 text-ohmega-green text-xs font-bold hover:bg-ohmega-green/20 transition active:scale-[0.98]">
+                <FileText className="w-4 h-4" />
+                Processar Ata de Reunião
+                <span className="ml-auto text-ohmega-green/50 text-[10px]">cria projetos, tarefas e mais</span>
+              </button>
+            )}
+
             <div className="space-y-2">
               <p className="text-[10px] text-gray-700 uppercase tracking-wider font-bold px-1">Sugestões</p>
-              {(chatMode === 'group'
-                ? [
-                    'Qual o status atual dos projetos?',
-                    'Resuma o progresso da equipe',
-                    'Quais tarefas estão atrasadas?',
-                  ]
-                : panelContext?.type === 'project'
-                ? [
-                    'Gere um relatório de progresso deste projeto',
-                    'Sugira próximos passos e melhorias',
-                    'Quais são os riscos deste projeto?',
-                    'Crie tarefas para a próxima sprint',
-                  ]
-                : panelContext?.type === 'form_project'
-                ? [
-                    'Me ajude a descrever o projeto',
-                    'Sugira um nome e objetivos para o projeto',
-                    'Quais campos devo preencher?',
-                  ]
-                : panelContext?.type === 'form_task'
-                ? [
-                    'Me ajude a descrever esta tarefa',
-                    'Quais critérios de aceite sugerir?',
-                    'Estime horas para esta tarefa',
-                  ]
-                : [
-                    'Quais são os projetos ativos?',
-                    'Como criar um novo projeto?',
-                    'Resuma as atividades recentes',
-                    'O que é o Projeto Ohmega?',
-                  ]
-              ).map(suggestion => (
+              {suggestions.map(suggestion => (
                 <button key={suggestion}
                   onClick={() => setInput(suggestion)}
                   className="w-full text-left text-xs text-gray-400 bg-[#121212] border border-gray-800 hover:border-gray-600 hover:text-white px-3 py-2.5 rounded-xl transition-all active:scale-[0.98] group">
@@ -489,22 +690,21 @@ export default function AIAssistantPanel() {
         )}
 
         {messages.map((msg: any) => {
-          const isUser      = msg.role === 'user';
-          const isMe        = isUser && msg.sender_name === profile?.name;
-          const fillData    = !isUser ? tryParseFormFill(msg.content) : null;
+          const isUser   = msg.role === 'user';
+          const isMe     = isUser && msg.sender_name === profile?.name;
+          const fillData = !isUser ? tryParseFormFill(msg.content) : null;
           const displayContent = fillData
-            ? msg.content.replace(/\{[\s\S]*"action"\s*:\s*"fill_form"[\s\S]*\}/, '').trim() || '✨ Campos prontos para preenchimento!'
+            ? msg.content.replace(/\{[\s\S]*?"action"\s*:\s*"fill_form"[\s\S]*?\}/, '').trim() || '✨ Campos prontos para preenchimento!'
             : msg.content;
 
           return (
             <div key={msg.id} className={`flex flex-col ${isUser ? (chatMode === 'group' && !isMe ? 'items-start' : 'items-end') : 'items-start'}`}>
-              {/* Nome do remetente no grupo */}
               {chatMode === 'group' && isUser && msg.sender_name && (
                 <p className={`text-[10px] font-bold mb-1 px-1 ${isMe ? 'text-ohmega-green' : 'text-blue-400'}`}>
                   {isMe ? 'Você' : msg.sender_name}
                 </p>
               )}
-              <div className={`max-w-[88%] rounded-2xl px-4 py-3 ${
+              <div className={`max-w-[90%] rounded-2xl px-4 py-3 ${
                 isUser
                   ? (chatMode === 'group' && !isMe
                       ? 'bg-blue-500/10 border border-blue-500/20 text-blue-100'
@@ -512,7 +712,7 @@ export default function AIAssistantPanel() {
                   : 'bg-[#1e1e1e] border border-gray-800'
               }`}>
                 {isUser
-                  ? <p className="text-sm leading-relaxed">{msg.content}</p>
+                  ? <p className="text-sm leading-relaxed whitespace-pre-wrap">{msg.content}</p>
                   : <SimpleMarkdown text={displayContent} />}
 
                 {fillData && pendingFill?.form_id === fillData.form_id && (
@@ -526,11 +726,45 @@ export default function AIAssistantPanel() {
           );
         })}
 
+        {/* Card de resultado de execução */}
+        {execResult && (execResult.created.length > 0 || execResult.questions.length > 0) && (
+          <div className="bg-[#0d1f0f] border border-ohmega-green/30 rounded-2xl p-4 space-y-3">
+            {execResult.created.length > 0 && (
+              <div>
+                <p className="text-xs font-bold text-ohmega-green flex items-center gap-1.5 mb-2">
+                  <CheckCircle2 className="w-3.5 h-3.5" />Executado com sucesso
+                </p>
+                <ul className="space-y-1">
+                  {execResult.created.map((c, i) => (
+                    <li key={i} className="text-xs text-gray-300 flex items-start gap-1.5">
+                      <span className="text-ohmega-green mt-0.5">✓</span>{c}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {execResult.questions.length > 0 && (
+              <div>
+                <p className="text-xs font-bold text-yellow-400 flex items-center gap-1.5 mb-2">
+                  <AlertCircle className="w-3.5 h-3.5" />Preciso de mais informações
+                </p>
+                <ul className="space-y-1">
+                  {execResult.questions.map((q, i) => (
+                    <li key={i} className="text-xs text-gray-400 flex items-start gap-1.5">
+                      <span className="text-yellow-500 mt-0.5">?</span>{q}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+
         {sending && (
           <div className="flex justify-start">
             <div className="bg-[#1e1e1e] border border-gray-800 rounded-2xl px-4 py-3 flex items-center gap-2">
               <Loader2 className="w-4 h-4 text-ohmega-green animate-spin" />
-              <span className="text-xs text-gray-500">Pensando...</span>
+              <span className="text-xs text-gray-500">Processando...</span>
             </div>
           </div>
         )}
@@ -546,11 +780,11 @@ export default function AIAssistantPanel() {
             value={input}
             onChange={e => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder={chatMode === 'group' ? 'Mensagem para o grupo...' : 'Mensagem... (Enter para enviar)'}
+            placeholder={chatMode === 'group' ? 'Mensagem para o grupo...' : 'Cole uma ata, descreva um projeto, peça uma ação...'}
             rows={1}
             disabled={sending}
             className="flex-1 bg-[#121212] border border-gray-700 rounded-xl px-4 py-3 text-sm text-white focus:border-ohmega-green outline-none transition resize-none placeholder-gray-700 disabled:opacity-50"
-            style={{ maxHeight: '120px', overflowY: 'auto' }}
+            style={{ maxHeight: '160px', overflowY: 'auto' }}
           />
           <button onClick={handleSend} disabled={sending || !input.trim()}
             className="p-3 rounded-xl bg-ohmega-green text-ohmega-dark hover:bg-emerald-400 transition active:scale-90 disabled:opacity-30 disabled:cursor-not-allowed flex-shrink-0">

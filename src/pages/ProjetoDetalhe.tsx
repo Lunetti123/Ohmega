@@ -60,13 +60,14 @@ const REP_TONES = [
 ];
 
 const SUG_CATEGORIES = [
-  { key: 'geral',       label: 'Visão Geral',       emoji: '🌐', desc: 'Sugestões amplas sobre o projeto',       longDesc: 'Análise abrangente cobrindo gestão, equipe, tarefas e prazos.' },
-  { key: 'autogestao',  label: 'Autogerenciamento', emoji: '⚙️', desc: 'Como a equipe pode se organizar melhor', longDesc: 'Metodologias, processos, reuniões e fluxo de trabalho interno.' },
-  { key: 'agenda',      label: 'Agenda / Prazos',   emoji: '📅', desc: 'Análise do cronograma e datas',          longDesc: 'Avalia prazos, tarefas atrasadas e realismo do cronograma.' },
-  { key: 'equipe',      label: 'Equipe',             emoji: '👥', desc: 'Dinâmica e distribuição de trabalho',   longDesc: 'Distribuição de responsabilidades, colaboração e carga por membro.' },
-  { key: 'riscos',      label: 'Riscos',             emoji: '⚠️', desc: 'Riscos e como mitigá-los',             longDesc: 'Analisa pontos vulneráveis, possíveis falhas e como preveni-las.' },
-  { key: 'qualidade',   label: 'Qualidade',          emoji: '✅', desc: 'Padrão de entrega e critérios',         longDesc: 'Completude das tarefas, documentação e clareza dos objetivos.' },
-  { key: 'comunicacao', label: 'Comunicação',        emoji: '💬', desc: 'Fluxo de informações na equipe',        longDesc: 'Transparência, alinhamento e comunicação entre membros.' },
+  { key: 'geral',           label: 'Visão Geral',       emoji: '🌐', desc: 'Sugestões amplas sobre o projeto',       longDesc: 'Análise abrangente cobrindo gestão, equipe, tarefas e prazos.' },
+  { key: 'tarefas_criticas',label: 'Tarefas Críticas',  emoji: '🚨', desc: 'Cria as tarefas mais urgentes agora',    longDesc: 'A IA analisa o projeto e propõe as tarefas mais críticas para criar diretamente no kanban.' },
+  { key: 'autogestao',      label: 'Autogerenciamento', emoji: '⚙️', desc: 'Como a equipe pode se organizar melhor', longDesc: 'Metodologias, processos, reuniões e fluxo de trabalho interno.' },
+  { key: 'agenda',          label: 'Agenda / Prazos',   emoji: '📅', desc: 'Análise do cronograma e datas',          longDesc: 'Avalia prazos, tarefas atrasadas e realismo do cronograma.' },
+  { key: 'equipe',          label: 'Equipe',             emoji: '👥', desc: 'Dinâmica e distribuição de trabalho',   longDesc: 'Distribuição de responsabilidades, colaboração e carga por membro.' },
+  { key: 'riscos',          label: 'Riscos',             emoji: '⚠️', desc: 'Riscos e como mitigá-los',             longDesc: 'Analisa pontos vulneráveis, possíveis falhas e como preveni-las.' },
+  { key: 'qualidade',       label: 'Qualidade',          emoji: '✅', desc: 'Padrão de entrega e critérios',         longDesc: 'Completude das tarefas, documentação e clareza dos objetivos.' },
+  { key: 'comunicacao',     label: 'Comunicação',        emoji: '💬', desc: 'Fluxo de informações na equipe',        longDesc: 'Transparência, alinhamento e comunicação entre membros.' },
 ];
 
 function buildConfiguredReportPrompt(
@@ -106,13 +107,17 @@ function buildSuggestionPrompt(category: string, level: string, ctx: string): st
     brutal: 'Sem filtros. Questione cada aspecto com tom implacável (sem palavrões). Eles pediram o modo brutal.',
   };
   const catPrompt: Record<string, string> = {
-    geral:       'Gere sugestões amplas cobrindo todos os aspectos do projeto.',
-    autogestao:  'Foque em como a equipe pode melhorar sua auto-organização, processos e metodologia de trabalho.',
-    agenda:      'Analise os prazos e cronograma. Sugira ajustes realistas, redistribuição de datas e como evitar atrasos.',
-    equipe:      'Analise a dinâmica da equipe, distribuição de tarefas e colaboração entre membros.',
-    riscos:      'Identifique riscos. Sugira como prevenir ou mitigar cada um.',
-    qualidade:   'Avalie a qualidade do trabalho. Sugira critérios de aceitação, revisão e padrões de entrega.',
-    comunicacao: 'Analise a comunicação interna. Sugira melhorias no alinhamento e transparência.',
+    geral:            'Gere sugestões amplas cobrindo todos os aspectos do projeto.',
+    tarefas_criticas: `Você é um gestor de projetos especializado. Analise o projeto e identifique as 5 a 8 tarefas MAIS CRÍTICAS que precisam existir agora.
+Pense: o que está faltando? O que vai travar o projeto? O que tem maior impacto?
+PRIMEIRO escreva uma análise rápida de 2-3 linhas. DEPOIS retorne EXATAMENTE este JSON (sem nada antes ou depois):
+{"action":"create_tasks","tasks":[{"title":"...","description":"...","priority":"alta|media|baixa","estimated_hours":4,"due_date":null}]}`,
+    autogestao:       'Foque em como a equipe pode melhorar sua auto-organização, processos e metodologia de trabalho.',
+    agenda:           'Analise os prazos e cronograma. Sugira ajustes realistas, redistribuição de datas e como evitar atrasos.',
+    equipe:           'Analise a dinâmica da equipe, distribuição de tarefas e colaboração entre membros.',
+    riscos:           'Identifique riscos. Sugira como prevenir ou mitigar cada um.',
+    qualidade:        'Avalie a qualidade do trabalho. Sugira critérios de aceitação, revisão e padrões de entrega.',
+    comunicacao:      'Analise a comunicação interna. Sugira melhorias no alinhamento e transparência.',
   };
   return `Você é um consultor especializado em projetos universitários. ${levelTone[level] ?? ''}
 ${catPrompt[category] ?? ''}
@@ -150,27 +155,46 @@ ${tasks.map(t => `- [${t.status}] ${t.title} | ${t.priority ?? 'média'} | ${t.a
 }
 
 function buildProjectChatPrompt(project: any, tasks: any[], members: any[], files: any[]): string {
-  return `Você é o assistente EXCLUSIVO do projeto "${project.title}". Você tem acesso APENAS às informações deste projeto.
-NÃO mencione outros projetos, funcionalidades do sistema ou informações externas.
-Responda sempre em português brasileiro.
+  const memberList = members.length
+    ? members.map((m: any) => `- "${m.user_name}" (id: ${m.user_id}, cargo: ${m.role ?? 'membro'})`).join('\n')
+    : '- Nenhum membro cadastrado neste projeto';
+
+  const fileList = files.length
+    ? files.map((f: any) => `- "${f.name}" (tipo: ${f.file_type ?? 'desconhecido'})`).join('\n')
+    : '- Nenhum arquivo anexado';
+
+  const atrasadas = tasks.filter((t: any) => t.due_date && new Date(t.due_date) < new Date() && t.status !== 'concluida');
+
+  return `Você é o assistente EXCLUSIVO do projeto "${project.title}" (${project.type}, ${project.status}).
+Responda sempre em português brasileiro. Seja direto, útil e específico para este projeto.
+
+=== MEMBROS DESTE PROJETO (use estes IDs ao atribuir tarefas) ===
+${memberList}
+
+=== ARQUIVOS ANEXADOS ===
+${fileList}
 
 === DADOS DO PROJETO ===
-Título: ${project.title} | Tipo: ${project.type} | Status: ${project.status}
 Descrição: ${project.description ?? 'Sem descrição'}
-Criado por: ${project.created_by_name}
-${project.reviewer_name ? `Revisor: ${project.reviewer_name}` : ''}
+Criado por: ${project.created_by_name}${project.reviewer_name ? ` | Revisor: ${project.reviewer_name}` : ''}
 Período: ${project.start_date ?? 'N/D'} → ${project.end_date ?? 'N/D'}
 
-Tarefas (${tasks.length}): ${tasks.filter(t=>t.status==='concluida').length} concluídas, ${tasks.filter(t=>t.status==='em_andamento').length} em andamento, ${tasks.filter(t=>t.status==='pendente').length} pendentes
-Membros: ${members.length} | Arquivos: ${files.length}
+=== TAREFAS (${tasks.length} total · ${atrasadas.length} atrasada${atrasadas.length !== 1 ? 's' : ''}) ===
+${tasks.map((t: any) => `- [${t.status}] ${t.title} | ${t.priority ?? 'média'} | ${t.assigned_to_name ?? 'sem responsável'} | prazo: ${t.due_date ?? 'N/D'}`).join('\n') || '- Nenhuma tarefa'}
 
-Lista de tarefas:
-${tasks.map(t => `- [${t.status}] ${t.title} (${t.priority ?? 'média'}) → ${t.assigned_to_name ?? 'sem responsável'}`).join('\n') || 'Nenhuma tarefa'}
+=== CAPACIDADES ===
+Você PODE criar tarefas. Quando o usuário pedir, retorne EXATAMENTE este JSON (sem nada antes/depois):
+{"action":"create_tasks","tasks":[{"title":"...","description":"...","priority":"alta|media|baixa","estimated_hours":4,"due_date":"YYYY-MM-DD ou null","assigned_to_id":"id_do_membro_ou_omita","assigned_to_name":"nome_ou_omita"}]}
 
-VOCÊ PODE CRIAR TAREFAS: Quando o usuário pedir, retorne EXATAMENTE este JSON (sem texto extra antes/depois):
-{"action":"create_tasks","tasks":[{"title":"...","description":"...","priority":"alta|media|baixa","estimated_hours":4,"due_date":"YYYY-MM-DD ou null"}]}
+Você PODE usar arquivos. Se o usuário pedir "use o arquivo X", diga que conhece o arquivo e peça para ele colar o conteúdo no chat para você processar.
 
-Seja específico, útil e direto. Ajude a equipe a gerenciar e melhorar este projeto.`;
+=== REGRAS ANTI-ALUCINAÇÃO (INVIOLÁVEIS) ===
+- NUNCA confirme que criou uma tarefa antes de retornar o JSON — é o usuário quem confirma.
+- NUNCA invente IDs — use SOMENTE os IDs exatos da lista de membros acima.
+- Se o usuário mencionar um nome que NÃO estiver na lista de membros, PERGUNTE:
+  "Não encontrei '[nome]' nos membros deste projeto. Deixo sem responsável, ou atribuo a [membros disponíveis]?"
+- Se o usuário insistir em adicionar alguém não cadastrado: RECUSE educadamente.
+  "Só posso atribuir a membros cadastrados neste projeto. Forçar um nome não cadastrado causaria erro."`;
 }
 
 // Componente fora do componente principal para evitar recriação a cada render
@@ -274,6 +298,7 @@ export default function ProjetoDetalhe() {
   const [sugLevel, setSugLevel]       = useState('normal');
   const [generatingSug, setGeneratingSug] = useState(false);
   const [showBrutal, setShowBrutal]       = useState(false);
+  const [pendingCriticalTasks, setPendingCriticalTasks] = useState<any[] | null>(null);
   const [generatingRep, setGeneratingRep] = useState(false);
   const [currentReport, setCurrentReport] = useState<any | null>(null);
   const [reports, setReports]             = useState<any[]>([]);
@@ -720,6 +745,15 @@ export default function ProjetoDetalhe() {
       ] as ChatMessage[], 2000);
       const catLabel = SUG_CATEGORIES.find(c => c.key === sugCategory)?.label ?? sugCategory;
       const title = `Sugestões (${catLabel}) — ${project.title}`;
+
+      // Detectar tarefas críticas no response
+      if (sugCategory === 'tarefas_criticas') {
+        const parsed = tryParseTaskCreation(content);
+        if (parsed) setPendingCriticalTasks(parsed);
+      } else {
+        setPendingCriticalTasks(null);
+      }
+
       const { data } = await supabase.from('project_ai_reports').insert({
         project_id: id, report_type: 'sugestao', level: sugLevel, title, content,
         tokens_used: tokens_input + tokens_output, created_by: profile.id, created_by_name: profile.name,
@@ -1382,6 +1416,28 @@ export default function ProjetoDetalhe() {
                       </div>
                     )}
                     {currentReport && !generatingSug && aiSub === 'sugestoes' && <ReportResultCard rep={currentReport} onBookmark={toggleBookmark} bookmarkLoading={bookmarkLoading} />}
+                    {pendingCriticalTasks && pendingCriticalTasks.length > 0 && !generatingSug && aiSub === 'sugestoes' && (
+                      <div className="bg-red-500/5 border border-red-500/30 rounded-2xl p-4">
+                        <p className="text-sm font-bold text-red-400 mb-3 flex items-center gap-2">
+                          🚨 {pendingCriticalTasks.length} tarefas críticas identificadas
+                        </p>
+                        <ul className="space-y-1 mb-4">
+                          {pendingCriticalTasks.map((t: any, i: number) => (
+                            <li key={i} className="text-xs text-gray-300 flex items-start gap-2">
+                              <span className={`mt-0.5 flex-shrink-0 font-bold ${t.priority === 'alta' ? 'text-red-400' : t.priority === 'media' ? 'text-yellow-400' : 'text-gray-500'}`}>
+                                {t.priority === 'alta' ? '🔴' : t.priority === 'media' ? '🟡' : '🟢'}
+                              </span>
+                              <span>{t.title}</span>
+                            </li>
+                          ))}
+                        </ul>
+                        <button
+                          onClick={() => { createTasksFromAI(pendingCriticalTasks); setPendingCriticalTasks(null); }}
+                          className="w-full py-2.5 bg-red-500 text-white rounded-xl text-sm font-bold hover:bg-red-400 transition active:scale-[0.98]">
+                          ✅ Criar {pendingCriticalTasks.length} tarefas críticas no kanban
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -1451,10 +1507,25 @@ export default function ProjetoDetalhe() {
                       <>
                         <div className="flex-1 overflow-y-auto p-4 space-y-3">
                           {projChatMsgs.length === 0 && !projChatSending && (
-                            <div className="text-center py-8 text-gray-600">
-                              <Bot className="w-8 h-8 mx-auto mb-2 opacity-30" />
-                              <p className="text-sm">Assistente exclusivo de <strong className="text-gray-400">{project?.title}</strong></p>
-                              <p className="text-xs mt-1">Analisa tarefas, sugere melhorias e pode criar tarefas.</p>
+                            <div className="py-4 px-1 space-y-3">
+                              <div className="text-center pb-2">
+                                <Bot className="w-7 h-7 mx-auto mb-1.5 text-ohmega-green opacity-50" />
+                                <p className="text-sm font-semibold text-gray-400">{project?.title}</p>
+                                <p className="text-xs text-gray-700 mt-0.5">Conheço todas as tarefas, membros e arquivos deste projeto</p>
+                              </div>
+                              {([
+                                '🚨 Crie as tarefas críticas que estão faltando neste projeto',
+                                '📊 Faça um resumo do andamento atual e diga o que está atrasado',
+                                ...(files.length > 0 ? [`📁 Use o arquivo "${files[0]?.name}" para gerar tarefas`] : []),
+                                '👥 Distribua as tarefas pendentes entre os membros da equipe',
+                                '⚠️ Quais são os maiores riscos deste projeto agora?',
+                              ]).map(s => (
+                                <button key={s} onClick={() => setProjChatInput(s)}
+                                  className="w-full text-left text-xs text-gray-400 bg-[#0e0e0e] border border-gray-800 hover:border-ohmega-green/30 hover:text-white px-3 py-2.5 rounded-xl transition-all active:scale-[0.98] group">
+                                  <span className="text-ohmega-green mr-1.5 opacity-0 group-hover:opacity-100 transition">→</span>
+                                  {s}
+                                </button>
+                              ))}
                             </div>
                           )}
                           {projChatMsgs.map((msg: any, i: number) => {
