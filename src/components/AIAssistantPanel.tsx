@@ -226,13 +226,19 @@ export default function AIAssistantPanel() {
 
   const loadSessions = useCallback(async () => {
     if (!profile) return;
-    const { data } = await supabase
+    // Tenta filtrar por is_shared; se a coluna não existir, filtra só por user_id
+    let { data } = await supabase
       .from('ai_sessions')
       .select('*')
       .eq('user_id', profile.id)
       .eq('is_shared', false)
       .order('updated_at', { ascending: false })
       .limit(20);
+    if (!data) {
+      const r2 = await supabase.from('ai_sessions').select('*').eq('user_id', profile.id)
+        .order('updated_at', { ascending: false }).limit(20);
+      data = r2.data;
+    }
     if (data) setSessions(data);
   }, [profile]);
 
@@ -321,14 +327,19 @@ export default function AIAssistantPanel() {
     const ctxType = panelContext?.type ?? 'general';
     const ctxId   = panelContext?.id ?? null;
     const title   = ctxType === 'general' ? 'Nova conversa' : `Contexto: ${ctxType}`;
-    const { data } = await supabase.from('ai_sessions').insert({
-      user_id: profile.id,
-      user_name: profile.name,
-      title,
-      context_type: ctxType,
-      context_id: ctxId,
-      is_shared: false,
-    }).select().single();
+
+    // Tenta com is_shared; se a coluna não existir no DB, tenta sem ela
+    let data: any = null;
+    const base = { user_id: profile.id, user_name: profile.name, title, context_type: ctxType, context_id: ctxId };
+    const r1 = await supabase.from('ai_sessions').insert({ ...base, is_shared: false }).select().single();
+    if (r1.error) {
+      // Coluna is_shared pode não existir — tenta sem ela
+      const r2 = await supabase.from('ai_sessions').insert(base).select().single();
+      if (!r2.error) data = r2.data;
+    } else {
+      data = r1.data;
+    }
+
     if (data) {
       setCurrentSessionId(data.id);
       setMessages([]);
@@ -489,12 +500,10 @@ export default function AIAssistantPanel() {
     setPendingFill(null);
     setExecResult(null);
 
-    await supabase.from('ai_messages').insert({
-      session_id: activeSessionId,
-      role: 'user',
-      content: userText,
-      sender_name: profile.name,
-    });
+    // Tenta com sender_name; se a coluna não existir no DB, insere sem ela
+    const msgBase = { session_id: activeSessionId, role: 'user', content: userText };
+    const mr = await supabase.from('ai_messages').insert({ ...msgBase, sender_name: profile.name });
+    if (mr.error) await supabase.from('ai_messages').insert(msgBase);
 
     const session = isGroup ? groupSession : sessions.find(s => s.id === activeSessionId);
 
