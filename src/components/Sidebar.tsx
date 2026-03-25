@@ -1,14 +1,16 @@
 import { useNavigate } from 'react-router-dom';
-import { useEffect, useState } from 'react';
+import { useEffect, memo } from 'react';
 import {
-  Calendar as CalendarIcon, Users, Settings, LogOut, Activity,
-  FolderKanban, Menu, BarChart3, Megaphone, Archive, Package, TrendingUp,
+  Calendar as CalendarIcon, Users, LogOut, Activity,
+  FolderKanban, Menu, BarChart3, Megaphone, Archive, TrendingUp, Sparkles,
+  User as UserIcon,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { useNotificationStore } from '../stores/useNotificationStore';
 
 export type ActivePage =
   | 'dashboard' | 'comunicados' | 'agenda' | 'almoxarifado'
-  | 'pecas' | 'auditoria' | 'membros' | 'profile' | 'stats';
+  | 'pecas' | 'auditoria' | 'membros' | 'profile' | 'stats' | 'atualizacoes';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -18,7 +20,7 @@ interface SidebarProps {
   comunicadosBadge?: number;
 }
 
-function NavItem({
+const NavItem = memo(function NavItem({
   icon, text, isOpen, active = false, onClick, badge, disabled = false,
 }: {
   icon: React.ReactNode;
@@ -54,34 +56,47 @@ function NavItem({
       {isOpen && <span className="truncate">{text}</span>}
     </button>
   );
-}
+});
 
 export default function Sidebar({ isOpen, onToggle, active, profile, comunicadosBadge }: SidebarProps) {
   const navigate = useNavigate();
-  const [internalBadge, setInternalBadge] = useState(comunicadosBadge ?? 0);
+  const {
+    unreadComunicados, unseenUpdates,
+    loadUnreadComunicados, refreshUpdatesBadge,
+    markComunicadosRead, markUpdatesRead,
+  } = useNotificationStore();
 
   useEffect(() => {
     if (!profile?.id) return;
 
-    const lastSeen = localStorage.getItem('comunicados_last_seen') ?? '1970-01-01';
-    supabase.from('comunicados').select('id', { count: 'exact' }).gt('created_at', lastSeen).then(({ count }) => {
-      if (active === 'comunicados') {
-        localStorage.setItem('comunicados_last_seen', new Date().toISOString());
-        setInternalBadge(0);
-      } else {
-        setInternalBadge(count ?? 0);
-      }
-    });
+    if (active === 'comunicados') {
+      markComunicadosRead(profile.id);
+    } else {
+      loadUnreadComunicados(profile.id, localStorage.getItem('comunicados_last_seen'));
+    }
 
     const channel = supabase
       .channel('sidebar-comunicados')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'comunicados' }, () => {
-        if (active !== 'comunicados') setInternalBadge(prev => prev + 1);
+        if (active !== 'comunicados') {
+          loadUnreadComunicados(profile.id, localStorage.getItem('comunicados_last_seen'));
+        }
       })
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.id, active]);
+
+  // Badge de atualizações não vistas
+  useEffect(() => {
+    if (active === 'atualizacoes') {
+      markUpdatesRead();
+    } else {
+      refreshUpdatesBadge();
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active]);
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
@@ -95,7 +110,7 @@ export default function Sidebar({ isOpen, onToggle, active, profile, comunicados
     if (window.innerWidth < 768) onToggle();
   };
 
-  const badgeCount = comunicadosBadge ?? internalBadge;
+  const badgeCount = comunicadosBadge ?? unreadComunicados;
   const canManageMembers = ['admin', 'developer', 'professora', 'secretario'].includes(profile?.role);
 
   return (
@@ -150,11 +165,12 @@ export default function Sidebar({ isOpen, onToggle, active, profile, comunicados
           {profile?.role === 'developer' && (
             <NavItem icon={<TrendingUp />} text="Stats IA" isOpen={isOpen} active={active === 'stats'} onClick={() => goTo('/stats')} />
           )}
+          <NavItem icon={<Sparkles />} text="Atualizações" isOpen={isOpen} active={active === 'atualizacoes'} onClick={() => goTo('/atualizacoes')} badge={unseenUpdates} />
         </nav>
 
         {/* Footer */}
         <div className="p-3 border-t border-gray-800 space-y-1 flex-shrink-0">
-          <NavItem icon={<Settings />} text="Configurações" isOpen={isOpen} active={active === 'profile'} onClick={() => goTo('/profile')} />
+          <NavItem icon={<UserIcon />} text="Meu Perfil" isOpen={isOpen} active={active === 'profile'} onClick={() => goTo('/profile')} />
           <button
             onClick={handleLogout}
             className={`flex items-center gap-4 w-full px-4 py-3 rounded-lg text-gray-400 hover:bg-red-500/10 hover:text-red-500 transition-all duration-150 active:scale-[0.97] select-none ${!isOpen ? 'justify-center' : ''}`}
@@ -163,9 +179,24 @@ export default function Sidebar({ isOpen, onToggle, active, profile, comunicados
             {isOpen && <span className="font-semibold">Sair</span>}
           </button>
           {isOpen && (
-            <p className="text-[9px] text-gray-800 text-center pt-1 font-mono select-none">
-              Ohmega v3.0 · UFMT 2025
-            </p>
+            <>
+              <button
+                onClick={() => {
+                  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
+                }}
+                className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-gray-700 hover:text-gray-500 hover:bg-[#1e1e1e] transition text-[10px] font-mono select-none"
+                title="Abrir paleta de comandos"
+              >
+                <span>Paleta de comandos</span>
+                <span className="flex items-center gap-1">
+                  <kbd className="border border-gray-800 rounded px-1">Ctrl</kbd>
+                  <kbd className="border border-gray-800 rounded px-1">K</kbd>
+                </span>
+              </button>
+              <p className="text-[9px] text-gray-800 text-center pt-0.5 font-mono select-none">
+                Ohmega v3.2 · UFMT 2026
+              </p>
+            </>
           )}
         </div>
       </aside>
@@ -173,4 +204,4 @@ export default function Sidebar({ isOpen, onToggle, active, profile, comunicados
   );
 }
 
-export { Package };
+

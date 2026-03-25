@@ -1,11 +1,17 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { supabase } from '../lib/supabase';
 import { logAudit } from '../lib/audit';
+import { exportToCSV } from '../lib/csv';
+import { getErrorMessage } from '../lib/funMessages';
 import Sidebar from '../components/Sidebar';
 import ToastContainer, { useToast } from '../components/Toast';
 import ConfirmModal from '../components/ConfirmModal';
-import { Archive, Plus, Search, X, Trash2, Edit2, MapPin, Hash, AlertTriangle, Download, Menu } from 'lucide-react';
+import { Archive, Plus, Search, X, Trash2, Edit2, MapPin, Hash, AlertTriangle, Download, FileText, Menu } from 'lucide-react';
+import { inventarioSchema, getFirstZodError } from '../lib/schemas';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 
 const STATES = [
   { key: 'disponivel',  label: 'Disponível',  color: 'text-green-400',  bg: 'bg-green-500/10',  border: 'border-green-500/25' },
@@ -22,6 +28,7 @@ const EMPTY = { name: '', description: '', quantity: 1, location: '', state: 'di
 
 export default function Almoxarifado() {
   const nav = useNavigate();
+  useDocumentTitle('Almoxarifado');
   const { toasts, addToast, removeToast } = useToast();
 
   const [profile, setProfile]   = useState<any>(null);
@@ -64,32 +71,38 @@ export default function Almoxarifado() {
   const canManage = profile?.role !== 'public';
 
   const handleSave = async () => {
-    if (!form.name) return;
+    const validationError = getFirstZodError(inventarioSchema, form);
+    if (validationError) { addToast(validationError, 'error'); return; }
     setSaving(true);
     try {
       if (editItem) {
-        await supabase.from('inventory_items').update({
+        // Optimistic update: reflete na UI antes da resposta do servidor
+        const updated = { ...editItem, name: form.name, description: form.description || null, quantity: form.quantity, location: form.location || null, state: form.state, updated_at: new Date().toISOString() };
+        setItems(prev => prev.map(i => i.id === editItem.id ? updated : i));
+        setShowModal(false); setEditItem(null); setForm({ ...EMPTY });
+        const { error } = await supabase.from('inventory_items').update({
           name: form.name, description: form.description || null,
           quantity: form.quantity, location: form.location || null,
           state: form.state, updated_at: new Date().toISOString(),
         }).eq('id', editItem.id);
+        if (error) throw error;
         await logAudit('Editou item', 'Item: ' + form.name, 'inventory', editItem.id);
         addToast('Circuito atualizado! ✏️');
       } else {
-        const { data } = await supabase.from('inventory_items').insert({
+        const { data, error } = await supabase.from('inventory_items').insert({
           name: form.name, description: form.description || null,
           quantity: form.quantity, location: form.location || null,
           state: form.state, created_by: profile.id,
         }).select().single();
+        if (error) throw error;
+        if (data) setItems(prev => [data, ...prev]);
         await logAudit('Adicionou item', 'Item: ' + form.name, 'inventory', data?.id);
         addToast('Peça catalogada no circuito! 📦');
+        setShowModal(false); setForm({ ...EMPTY });
       }
-      setShowModal(false);
-      setEditItem(null);
-      setForm({ ...EMPTY });
-      fetchAll();
     } catch (e: any) {
-      addToast('🔥 Fusível queimado! ' + e.message, 'error');
+      addToast(getErrorMessage(e.message), 'error');
+      fetchAll(); // revert em caso de erro
     } finally {
       setSaving(false);
     }
@@ -97,32 +110,58 @@ export default function Almoxarifado() {
 
   const handleDelete = async () => {
     if (!confirmDel) return;
-    await supabase.from('inventory_items').delete().eq('id', confirmDel);
-    await logAudit('Removeu item', 'ID: ' + confirmDel, 'inventory', confirmDel);
+    // Optimistic: remove da UI imediatamente
+    const removed = items.find(i => i.id === confirmDel);
+    setItems(prev => prev.filter(i => i.id !== confirmDel));
     setConfirmDel(null);
+    const { error } = await supabase.from('inventory_items').delete().eq('id', confirmDel);
+    if (error) {
+      // Revert se falhou
+      if (removed) setItems(prev => [removed, ...prev]);
+      addToast('Erro ao remover item.', 'error');
+      return;
+    }
+    await logAudit('Removeu item', removed ? 'Item: ' + removed.name : 'ID: ' + confirmDel, 'inventory', confirmDel);
     addToast('Item removido.', 'warning');
-    fetchAll();
   };
 
   const exportCSV = () => {
-    const header = ['Nome', 'Descrição', 'Quantidade', 'Estado', 'Localização', 'Data de Cadastro'];
+    const headers = ['Nome', 'Descrição', 'Quantidade', 'Estado', 'Localização', 'Data de Cadastro'];
     const rows = items.map(i => [
-      `"${i.name ?? ''}"`,
-      `"${i.description ?? ''}"`,
+      i.name ?? '',
+      i.description ?? '',
       i.quantity ?? 0,
-      `"${getStateCfg(i.state).label}"`,
-      `"${i.location ?? ''}"`,
+      getStateCfg(i.state).label,
+      i.location ?? '',
       new Date(i.created_at).toLocaleDateString('pt-BR'),
-    ].join(','));
-    const csv = [header.join(','), ...rows].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `inventario-ohmega-${new Date().toISOString().split('T')[0]}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    ]);
+    exportToCSV(`inventario-ohmega-${new Date().toISOString().split('T')[0]}.csv`, headers, rows);
     addToast('Inventário exportado! 📊');
+  };
+
+  const exportPDF = () => {
+    const doc = new jsPDF();
+    doc.setFontSize(16);
+    doc.text('Inventário — Ohmega', 14, 18);
+    doc.setFontSize(10);
+    doc.setTextColor(120);
+    doc.text(`Gerado em ${new Date().toLocaleDateString('pt-BR')}  |  Total: ${items.length} itens`, 14, 26);
+    autoTable(doc, {
+      startY: 32,
+      head: [['Nome', 'Qtd.', 'Estado', 'Localização', 'Descrição']],
+      body: items.map(i => [
+        i.name ?? '',
+        String(i.quantity ?? 0),
+        getStateCfg(i.state).label,
+        i.location ?? '—',
+        i.description ?? '—',
+      ]),
+      headStyles: { fillColor: [0, 100, 60] },
+      alternateRowStyles: { fillColor: [245, 245, 245] },
+      styles: { fontSize: 9 },
+    });
+    doc.save(`inventario-ohmega-${new Date().toISOString().split('T')[0]}.pdf`);
+    addToast('PDF exportado! 📄');
   };
 
   const lowStockItems = items.filter(i => i.state === 'disponivel' && i.quantity <= 2 && i.quantity > 0);
@@ -168,9 +207,13 @@ export default function Almoxarifado() {
               </div>
             </div>
             <div className="flex gap-2 flex-wrap">
-              <button onClick={exportCSV}
+              <button onClick={exportCSV} aria-label="Exportar CSV"
                 className="flex items-center gap-2 bg-[#1e1e1e] border border-gray-700 text-gray-300 px-4 py-2.5 rounded-xl font-bold hover:border-gray-500 hover:text-white transition-all text-sm active:scale-95">
                 <Download className="w-4 h-4" />Exportar CSV
+              </button>
+              <button onClick={exportPDF} aria-label="Exportar PDF"
+                className="flex items-center gap-2 bg-[#1e1e1e] border border-gray-700 text-gray-300 px-4 py-2.5 rounded-xl font-bold hover:border-gray-500 hover:text-white transition-all text-sm active:scale-95">
+                <FileText className="w-4 h-4" />Exportar PDF
               </button>
               {canManage && (
                 <button
@@ -188,7 +231,6 @@ export default function Almoxarifado() {
             {stats.map(s => (
               <div key={s.key} onClick={() => setFilterState(filterState === s.key ? 'all' : s.key)}
                 className={`${s.bg} border ${s.border} rounded-2xl p-4 text-center cursor-pointer hover:scale-[1.02] active:scale-[0.98] transition-all ${filterState === s.key ? 'ring-2 ring-offset-1 ring-offset-[#121212]' : ''}`}
-                style={{}}
               >
                 <p className={`text-2xl font-extrabold ${s.color}`}>{s.count}</p>
                 <p className="text-xs text-gray-400 font-bold uppercase mt-1">{s.label}</p>
@@ -278,11 +320,11 @@ export default function Almoxarifado() {
 
       {/* Modal criar/editar */}
       {showModal && (
-        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={() => { setShowModal(false); setEditItem(null); }}>
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={() => { setShowModal(false); setEditItem(null); }} role="dialog" aria-modal="true" aria-labelledby="almoxarifado-modal-title">
           <div className="bg-[#1e1e1e] border border-gray-700 rounded-2xl w-full max-w-md shadow-2xl animate-scale-in" onClick={e => e.stopPropagation()}>
             <div className="p-6 border-b border-gray-800 flex justify-between items-center">
-              <h2 className="text-xl font-bold">{editItem ? '✏️ Editar Item' : '📦 Novo Item'}</h2>
-              <button onClick={() => { setShowModal(false); setEditItem(null); }} className="text-gray-400 hover:text-white transition active:scale-90"><X className="w-6 h-6" /></button>
+              <h2 id="almoxarifado-modal-title" className="text-xl font-bold">{editItem ? '✏️ Editar Item' : '📦 Novo Item'}</h2>
+              <button onClick={() => { setShowModal(false); setEditItem(null); }} aria-label="Fechar" className="text-gray-400 hover:text-white transition active:scale-90"><X className="w-6 h-6" aria-hidden="true" /></button>
             </div>
             <div className="p-6 space-y-4">
               <input type="text" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Nome do item *" className="w-full bg-[#121212] border border-gray-700 rounded-xl px-4 py-3 focus:border-ohmega-green outline-none transition" />

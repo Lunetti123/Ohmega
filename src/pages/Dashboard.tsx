@@ -1,13 +1,17 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { supabase } from '../lib/supabase';
 import { chatCompletionWithHistory } from '../lib/openai';
+import { getMotivationalMessage } from '../lib/funMessages';
+import { changelog } from '../data/changelog';
 import Sidebar from '../components/Sidebar';
 import SimpleMarkdown from '../components/SimpleMarkdown';
 import {
   Calendar as CalendarIcon, Bell, Search, Clock, Plus,
   ChevronLeft, ChevronRight, AlertCircle, CheckCircle, Menu,
   Users, TrendingUp, CheckCheck, FolderKanban, ListTodo, Sparkles, Loader2,
+  Zap,
 } from 'lucide-react';
 
 const PRIORITY_CFG: Record<string, { label: string; color: string; dot: string }> = {
@@ -77,6 +81,7 @@ function getRoleName(role: string) {
 
 export default function Dashboard() {
   const navigate = useNavigate();
+  useDocumentTitle('Visão Geral');
   const [profile, setProfile]       = useState<any>(null);
   const [loading, setLoading]       = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 768);
@@ -85,10 +90,10 @@ export default function Dashboard() {
   const [allEventMembers, setAllEventMembers] = useState<any[]>([]);
   const [auditLogs, setAuditLogs]   = useState<any[]>([]);
   const [activeProjectCount, setActiveProjectCount] = useState(0);
+  const [projects, setProjects]     = useState<any[]>([]);
   const [currentDate, setCurrentDate] = useState(new Date());
   const [myTasks, setMyTasks]       = useState<any[]>([]);
   const [projectsMap, setProjectsMap] = useState<Record<string, string>>({});
-  const [heatmap, setHeatmap]       = useState<Record<string, number>>({});
   const [todayDigest, setTodayDigest] = useState('');
   const [digestLoading, setDigestLoading] = useState(false);
   const [allTodayLogs, setAllTodayLogs] = useState<any[]>([]);
@@ -105,21 +110,17 @@ export default function Dashboard() {
       if (up.name === 'Usuário Sem Nome' || !up.name) up.name = session.user.email?.split('@')[0] ?? '';
       setProfile(up);
 
-      // Data de 365 dias atrás para o heatmap
-      const yearAgo = new Date(Date.now() - 365 * 86400000).toISOString();
-
       const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
       const twoWeeksAgo = new Date(Date.now() - 14 * 86400000).toISOString();
 
-      const [evRes, emRes, emMyRes, auditRes, membersRes, tasksRes, projRes, heatRes, todayLogsRes] = await Promise.all([
+      const [evRes, emRes, emMyRes, auditRes, membersRes, tasksRes, projRes, todayLogsRes] = await Promise.all([
         supabase.from('events').select('*').order('event_date', { ascending: true }),
         supabase.from('event_members').select('*'),
         supabase.from('event_members').select('*').eq('user_id', session.user.id),
         supabase.from('audit_log').select('*').order('created_at', { ascending: false }).limit(10),
         supabase.from('projects').select('id').eq('status', 'ativo'),
         supabase.from('project_tasks').select('*, projects(title)').eq('assigned_to', session.user.id).neq('status', 'concluida').order('created_at', { ascending: false }),
-        supabase.from('projects').select('id, title'),
-        supabase.from('audit_log').select('created_at').eq('user_id', session.user.id).gte('created_at', yearAgo),
+        supabase.from('projects').select('id, title, start_date, end_date, status, priority, cover_color'),
         supabase.from('audit_log').select('user_name, action, details').gte('created_at', todayStart.toISOString()).order('created_at', { ascending: false }).limit(30),
       ]);
 
@@ -145,15 +146,7 @@ export default function Dashboard() {
         const map: Record<string, string> = {};
         projRes.data.forEach((p: any) => { map[p.id] = p.title; });
         setProjectsMap(map);
-      }
-
-      if (heatRes.data) {
-        const counts: Record<string, number> = {};
-        heatRes.data.forEach((r: any) => {
-          const d = r.created_at.split('T')[0];
-          counts[d] = (counts[d] ?? 0) + 1;
-        });
-        setHeatmap(counts);
+        setProjects(projRes.data);
       }
 
       if (todayLogsRes.data) setAllTodayLogs(todayLogsRes.data);
@@ -195,9 +188,51 @@ export default function Dashboard() {
     return exp;
   };
 
-  const events      = expandRecurring();
+  // Gerar eventos virtuais dos projetos (mesma lógica do Agenda.tsx)
   const today       = new Date();
   const todayStr    = today.toISOString().split('T')[0];
+
+  const projectEvents: any[] = useMemo(() => projects.flatMap(p => {
+    const evs: any[] = [];
+    const projDone = p.status === 'concluido';
+    const projCancelled = p.status === 'cancelado';
+
+    if (p.end_date) evs.push({
+      id: `proj_end_${p.id}`,
+      title: p.title,
+      event_date: p.end_date,
+      event_type: 'entrega_projeto',
+      custom_emoji: '📦',
+      custom_color: p.cover_color ?? '#F97316',
+      priority: p.priority ?? 'media',
+      status: projDone ? 'concluido' : projCancelled ? 'cancelado' : 'pendente',
+      _isProject: true,
+      _projectId: p.id,
+      created_by_name: 'Projeto',
+      recurrence_type: 'none',
+    });
+
+    if (p.start_date && p.start_date !== p.end_date) {
+      const startPassed = p.start_date < todayStr;
+      evs.push({
+        id: `proj_start_${p.id}`,
+        title: `Início: ${p.title}`,
+        event_date: p.start_date,
+        event_type: 'atividade',
+        custom_emoji: '🚀',
+        custom_color: p.cover_color ?? '#10B981',
+        priority: p.priority ?? 'media',
+        status: projCancelled ? 'cancelado' : startPassed ? 'concluido' : 'pendente',
+        _isProject: true,
+        _projectId: p.id,
+        created_by_name: 'Projeto',
+        recurrence_type: 'none',
+      });
+    }
+    return evs;
+  }), [projects, todayStr]);
+
+  const allEvents   = [...expandRecurring(), ...projectEvents];
   const year        = currentDate.getFullYear();
   const month       = currentDate.getMonth();
   const moNames     = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
@@ -206,34 +241,55 @@ export default function Dashboard() {
   const isToday     = (d: number) => d === today.getDate() && month === today.getMonth() && year === today.getFullYear();
   const getDayEvs   = (d: number) => {
     const ds = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-    return events.filter(e => e.event_date === ds);
+    return allEvents.filter(e => e.event_date === ds);
   };
 
-  const sortedFuture = [...rawEvents].filter(e => e.event_date >= todayStr).sort((a, b) => a.event_date.localeCompare(b.event_date));
-  const nextEvent    = sortedFuture[0];
-  const fmtTime      = (t: string | null) => t ? t.substring(0, 5) : '';
+  const sortedFuture = useMemo(
+    () => [...rawEvents].filter(e => e.event_date >= todayStr).sort((a, b) => a.event_date.localeCompare(b.event_date)),
+    [rawEvents, todayStr],
+  );
+  const nextEvent = sortedFuture[0];
+  const fmtTime   = (t: string | null) => t ? t.substring(0, 5) : '';
 
-  // Métricas
-  const monthStr    = `${year}-${String(month + 1).padStart(2, '0')}`;
-  const eventsThisMonth = events.filter(e => e.event_date?.startsWith(monthStr)).length;
-  const overdueEvents   = rawEvents.filter(e => e.event_date < todayStr && e.status !== 'concluido' && e.status !== 'cancelado').length;
-  const myPending       = myEventMembers.filter(em => !em.completed);
+  // Métricas (memoizadas para não recalcular a cada render)
+  const monthStr = `${year}-${String(month + 1).padStart(2, '0')}`;
+
+  const eventsThisMonth = useMemo(
+    () => allEvents.filter(e => e.event_date?.startsWith(monthStr)).length,
+    [allEvents, monthStr],
+  );
+
+  // Combina rawEvents + projectEvents para contagem de atrasados
+  const allTrackableEvents = useMemo(
+    () => [...rawEvents, ...projectEvents],
+    [rawEvents, projectEvents],
+  );
+
+  const overdueEvents = useMemo(
+    () => allTrackableEvents.filter(e => e.event_date < todayStr && e.status !== 'concluido' && e.status !== 'cancelado').length,
+    [allTrackableEvents, todayStr],
+  );
+
+  const myPending = useMemo(
+    () => myEventMembers.filter(em => !em.completed),
+    [myEventMembers],
+  );
 
   // Minha agenda: eventos dos quais faço parte e que ainda não ocorreram
-  const myUpcomingEventIds = new Set(
-    myEventMembers.filter(em => !em.completed).map(em => em.event_id)
-  );
-  const myUpcomingEvents = rawEvents
-    .filter(e => myUpcomingEventIds.has(e.id) && e.event_date >= todayStr)
-    .sort((a, b) => a.event_date.localeCompare(b.event_date))
-    .slice(0, 5);
+  const myUpcomingEvents = useMemo(() => {
+    const ids = new Set(myEventMembers.filter(em => !em.completed).map(em => em.event_id));
+    return rawEvents
+      .filter(e => ids.has(e.id) && e.event_date >= todayStr)
+      .sort((a, b) => a.event_date.localeCompare(b.event_date))
+      .slice(0, 5);
+  }, [myEventMembers, rawEvents, todayStr]);
 
-  const getProgress = (evId: string) => {
+  const getProgress = useCallback((evId: string) => {
     const mems = allEventMembers.filter(m => m.event_id === evId);
     if (!mems.length) return null;
     const done = mems.filter(m => m.completed).length;
     return { done, total: mems.length, pct: Math.round(done / mems.length * 100) };
-  };
+  }, [allEventMembers]);
 
   const generateDigest = useCallback(async () => {
     if (digestLoading || allTodayLogs.length === 0) return;
@@ -314,7 +370,7 @@ export default function Dashboard() {
                         </div>
                       ) : (
                         <div className="p-2 space-y-1">
-                          {rawEvents
+                          {allTrackableEvents
                             .filter(e => e.event_date < todayStr && e.status !== 'concluido' && e.status !== 'cancelado')
                             .sort((a, b) => b.event_date.localeCompare(a.event_date))
                             .map(ev => {
@@ -365,7 +421,7 @@ export default function Dashboard() {
               </div>
               <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-ohmega-green to-emerald-600 flex items-center justify-center font-bold text-ohmega-dark overflow-hidden shadow-[0_0_10px_rgba(0,255,163,0.3)] group-hover:shadow-[0_0_20px_rgba(0,255,163,0.5)] transition-shadow">
                 {profile?.avatar_url
-                  ? <img src={profile.avatar_url} alt="Perfil" className="w-full h-full object-cover" />
+                  ? <img src={profile.avatar_url} alt="Perfil" loading="eager" className="w-full h-full object-cover" />
                   : <span className="text-lg">{profile?.name?.charAt(0).toUpperCase() || 'U'}</span>}
               </div>
             </button>
@@ -645,7 +701,7 @@ export default function Dashboard() {
                     <h4 className="font-bold text-red-400">Eventos em Atraso ({overdueEvents})</h4>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                    {rawEvents
+                    {allTrackableEvents
                       .filter(e => e.event_date < todayStr && e.status !== 'concluido' && e.status !== 'cancelado')
                       .slice(0, 6)
                       .map(ev => {
@@ -802,21 +858,37 @@ export default function Dashboard() {
                 )}
               </div>
 
-              {/* Heatmap de Atividade */}
-              <div className="bg-[#161616] border border-gray-800 rounded-2xl p-6 animate-fade-in-up">
-                <div className="flex items-center gap-2 mb-5">
-                  <TrendingUp className="w-4 h-4 text-purple-400" />
-                  <h4 className="font-bold text-white">Minha Atividade — últimos 12 meses</h4>
-                </div>
-                <ActivityHeatmap data={heatmap} />
-                <div className="flex items-center justify-end gap-2 mt-3">
-                  <span className="text-[10px] text-gray-600">Menos</span>
-                  {['bg-gray-800', 'bg-ohmega-green/20', 'bg-ohmega-green/40', 'bg-ohmega-green/70', 'bg-ohmega-green'].map(c => (
-                    <div key={c} className={`w-3 h-3 rounded-sm ${c}`} />
-                  ))}
-                  <span className="text-[10px] text-gray-600">Mais</span>
-                </div>
-              </div>
+              {/* Última Atualização do Sistema */}
+              {(() => {
+                const latest = changelog[0];
+                if (!latest) return null;
+                const fmtDate = new Date(latest.date + 'T00:00:00').toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
+                return (
+                  <div className="bg-[#161616] border border-gray-800 rounded-2xl p-6 animate-fade-in-up">
+                    <div className="flex items-center justify-between mb-4">
+                      <div className="flex items-center gap-2">
+                        <Zap className="w-4 h-4 text-ohmega-green" />
+                        <h4 className="font-bold text-white">Última Atualização</h4>
+                      </div>
+                      <span className="text-[10px] font-bold text-ohmega-green bg-ohmega-green/10 border border-ohmega-green/20 px-2.5 py-1 rounded-full">
+                        v{latest.version}
+                      </span>
+                    </div>
+                    <div className="bg-[#121212] border border-gray-800 rounded-xl p-4">
+                      <p className="text-sm font-bold text-white">{latest.title}</p>
+                      <p className="text-xs text-gray-500 mt-1">{latest.description}</p>
+                      <p className="text-[10px] text-gray-600 mt-2">Firmware atualizado em {fmtDate} ⚡</p>
+                    </div>
+                    <p className="text-[11px] text-gray-600 mt-3 italic text-center">{getMotivationalMessage()}</p>
+                    <button
+                      onClick={() => navigate('/atualizacoes')}
+                      className="w-full mt-3 text-xs text-gray-500 hover:text-ohmega-green transition py-1.5 font-medium"
+                    >
+                      Ver todas as atualizações →
+                    </button>
+                  </div>
+                );
+              })()}
             </>
           )}
         </div>
@@ -825,88 +897,7 @@ export default function Dashboard() {
   );
 }
 
-function ActivityHeatmap({ data }: { data: Record<string, number> }) {
-  // Gera os últimos 365 dias agrupados por semana (domingo→sábado)
-  const weeks: { date: string; count: number }[][] = [];
-  const end = new Date();
-  end.setHours(0, 0, 0, 0);
-  // recua para o domingo mais próximo
-  const start = new Date(end);
-  start.setDate(start.getDate() - 364);
-  start.setDate(start.getDate() - start.getDay()); // domingo da semana inicial
 
-  const maxVal = Math.max(...Object.values(data), 1);
-
-  let week: { date: string; count: number }[] = [];
-  const cur = new Date(start);
-  while (cur <= end) {
-    const ds = cur.toISOString().split('T')[0];
-    week.push({ date: ds, count: data[ds] ?? 0 });
-    if (cur.getDay() === 6) { weeks.push(week); week = []; }
-    cur.setDate(cur.getDate() + 1);
-  }
-  if (week.length) weeks.push(week);
-
-  const getColor = (count: number) => {
-    if (count === 0) return 'bg-gray-800';
-    const ratio = count / maxVal;
-    if (ratio < 0.25) return 'bg-ohmega-green/20';
-    if (ratio < 0.5)  return 'bg-ohmega-green/40';
-    if (ratio < 0.75) return 'bg-ohmega-green/70';
-    return 'bg-ohmega-green';
-  };
-
-  const months = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
-
-  // Rótulos de mês: identifica quando muda de mês ao longo das semanas
-  const monthLabels: { label: string; idx: number }[] = [];
-  let lastMonth = -1;
-  weeks.forEach((wk, wi) => {
-    const m = new Date(wk[0].date + 'T00:00:00').getMonth();
-    if (m !== lastMonth) { monthLabels.push({ label: months[m], idx: wi }); lastMonth = m; }
-  });
-
-  return (
-    <div className="overflow-x-auto">
-      <div className="inline-flex flex-col gap-1 min-w-0">
-        {/* Rótulos de mês */}
-        <div className="flex gap-[3px] mb-1 ml-7">
-          {weeks.map((_, wi) => {
-            const lbl = monthLabels.find(ml => ml.idx === wi);
-            return (
-              <div key={wi} className="w-3 text-[8px] text-gray-600 font-bold" style={{ minWidth: '12px' }}>
-                {lbl?.label ?? ''}
-              </div>
-            );
-          })}
-        </div>
-        <div className="flex gap-[3px]">
-          {/* Rótulos de dia */}
-          <div className="flex flex-col gap-[3px] mr-1">
-            {['D','S','T','Q','Q','S','S'].map((d, i) => (
-              <div key={i} className="h-3 w-5 text-[8px] text-gray-700 font-bold flex items-center justify-end pr-1">
-                {i % 2 !== 0 ? d : ''}
-              </div>
-            ))}
-          </div>
-          {/* Grid de semanas */}
-          {weeks.map((wk, wi) => (
-            <div key={wi} className="flex flex-col gap-[3px]">
-              {Array.from({ length: 7 }, (_, di) => {
-                const cell = wk[di];
-                if (!cell) return <div key={di} className="w-3 h-3" />;
-                return (
-                  <div key={di} title={`${cell.date}: ${cell.count} ações`}
-                    className={`w-3 h-3 rounded-sm transition-transform hover:scale-125 cursor-default ${getColor(cell.count)}`} />
-                );
-              })}
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
 
 function MetricCard({ label, value, icon, iconBg, color, alert = false, tooltip }: any) {
   return (

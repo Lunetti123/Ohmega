@@ -1,5 +1,9 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { usePersistentState } from '../hooks/usePersistentState';
+import { eventoSchema, getFirstZodError } from '../lib/schemas';
+import { useKeyPress } from '../hooks/useKeyPress';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { supabase } from '../lib/supabase';
 import { logAudit } from '../lib/audit';
 import Sidebar from '../components/Sidebar';
@@ -55,6 +59,7 @@ const moNames = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','
 
 export default function Agenda() {
   const nav = useNavigate();
+  useDocumentTitle('Agenda Oficial');
   const { toasts, addToast, removeToast } = useToast();
 
   const [profile, setProfile]       = useState<any>(null);
@@ -71,10 +76,11 @@ export default function Agenda() {
 
   // Modal criar
   const [showModal, setShowModal]   = useState(false);
+  useKeyPress('Escape', () => setShowModal(false), showModal);
   const [showEmoji, setShowEmoji]   = useState(false);
   const [showColor, setShowColor]   = useState(false);
   const [saving, setSaving]         = useState(false);
-  const [nf, setNf]                 = useState({ ...EMPTY_FORM });
+  const [nf, setNf, clearNfDraft]   = usePersistentState('agenda_evento_rascunho', { ...EMPTY_FORM });
   const [memberSearch, setMemberSearch] = useState('');
 
   // Modal visualizar
@@ -106,7 +112,7 @@ export default function Agenda() {
     setProfile(up);
 
     const [evRes, memRes, emRes, projRes] = await Promise.all([
-      supabase.from('events').select('*').order('event_date', { ascending: true }),
+      supabase.from('events').select('*').order('event_date', { ascending: true }).limit(300),
       supabase.from('users').select('id,name,email,role,avatar_url'),
       supabase.from('event_members').select('*'),
       supabase.from('projects').select('id,title,status,type,start_date,end_date,cover_color,priority').not('end_date', 'is', null),
@@ -152,8 +158,13 @@ export default function Agenda() {
   };
 
   // Criar eventos virtuais a partir de prazos e inícios de projetos
+  const todayISO = new Date().toISOString().split('T')[0];
   const projectEvents: any[] = showProjects ? projects.flatMap(p => {
     const evs: any[] = [];
+    const projDone = p.status === 'concluido';
+    const projCancelled = p.status === 'cancelado';
+
+    // Evento de entrega (prazo final) — só se o projeto TEM end_date
     if (p.end_date) evs.push({
       id: `proj_end_${p.id}`,
       title: p.title,
@@ -162,26 +173,34 @@ export default function Agenda() {
       custom_emoji: '📦',
       custom_color: p.cover_color ?? '#F97316',
       priority: p.priority ?? 'media',
-      status: p.status === 'concluido' ? 'concluido' : p.status === 'cancelado' ? 'cancelado' : 'pendente',
+      status: projDone ? 'concluido' : projCancelled ? 'cancelado' : 'pendente',
       _isProject: true,
       _projectId: p.id,
       created_by_name: 'Projeto',
       recurrence_type: 'none',
     });
-    if (p.start_date && p.start_date !== p.end_date) evs.push({
-      id: `proj_start_${p.id}`,
-      title: `Início: ${p.title}`,
-      event_date: p.start_date,
-      event_type: 'atividade',
-      custom_emoji: '🚀',
-      custom_color: p.cover_color ?? '#10B981',
-      priority: p.priority ?? 'media',
-      status: 'pendente',
-      _isProject: true,
-      _projectId: p.id,
-      created_by_name: 'Projeto',
-      recurrence_type: 'none',
-    });
+
+    // Evento de início — se o start_date já passou, marcar como concluído (o projeto já começou!)
+    if (p.start_date && p.start_date !== p.end_date) {
+      const startPassed = p.start_date < todayISO;
+      evs.push({
+        id: `proj_start_${p.id}`,
+        title: `Início: ${p.title}`,
+        event_date: p.start_date,
+        event_type: 'atividade',
+        custom_emoji: '🚀',
+        custom_color: p.cover_color ?? '#10B981',
+        priority: p.priority ?? 'media',
+        // Se já passou a data de início, o projeto já começou → concluído
+        // Se o projeto foi cancelado → cancelado
+        // Se ainda não chegou → pendente
+        status: projCancelled ? 'cancelado' : startPassed ? 'concluido' : 'pendente',
+        _isProject: true,
+        _projectId: p.id,
+        created_by_name: 'Projeto',
+        recurrence_type: 'none',
+      });
+    }
     return evs;
   }) : [];
 
@@ -222,7 +241,8 @@ export default function Agenda() {
 
   // ── CRUD ──────────────────────────────────────────────────
   const handleCreate = async () => {
-    if (!nf.title || !nf.event_date) return;
+    const validationError = getFirstZodError(eventoSchema, nf);
+    if (validationError) { addToast(validationError); return; }
     setSaving(true);
     try {
       const { data: ev, error } = await supabase.from('events').insert({
@@ -240,7 +260,7 @@ export default function Agenda() {
       }
       await logAudit('Criou evento', 'Evento: ' + nf.title, 'event', ev?.id);
       setShowModal(false);
-      setNf({ ...EMPTY_FORM });
+      clearNfDraft();
       addToast('Evento energizado! 📅');
       fetchAll();
     } catch (e: any) {
@@ -677,7 +697,7 @@ export default function Agenda() {
 
         {/* ── Modal Ver Evento ─────────────────────────── */}
         {viewEv && (
-          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={() => setViewEv(null)}>
+          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={() => setViewEv(null)} role="dialog" aria-modal="true" aria-label="Detalhes do evento">
             <div className="bg-[#1e1e1e] border border-gray-700 rounded-2xl w-full max-w-lg shadow-2xl max-h-[90vh] overflow-y-auto animate-scale-in" onClick={e => e.stopPropagation()}>
               {(() => {
                 const s = getStyle(viewEv), mems = getMembers(viewEv.id), prog = getProgress(viewEv.id);
@@ -751,7 +771,7 @@ export default function Agenda() {
                             return (
                               <div key={m.id} className="flex items-center gap-3 p-2 rounded-xl bg-[#121212] border border-gray-800">
                                 <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-ohmega-green to-emerald-600 flex items-center justify-center text-xs font-bold text-ohmega-dark overflow-hidden flex-shrink-0">
-                                  {user?.avatar_url ? <img src={user.avatar_url} className="w-full h-full object-cover" /> : user?.name?.charAt(0).toUpperCase() ?? '?'}
+                                  {user?.avatar_url ? <img src={user.avatar_url} alt={user?.name ?? 'Avatar'} loading="lazy" className="w-full h-full object-cover" /> : user?.name?.charAt(0).toUpperCase() ?? '?'}
                                 </div>
                                 <span className={`flex-1 text-sm font-medium ${m.completed ? 'line-through text-gray-500' : 'text-white'}`}>{user?.name ?? 'Membro'}</span>
                                 {m.completed && <span className="text-[10px] text-green-400 flex items-center gap-1"><CheckCheck className="w-3 h-3" />Concluído</span>}
@@ -850,11 +870,11 @@ export default function Agenda() {
 // ── Componente de formulário reutilizável ─────────────────────
 function EventFormModal({ title, form, setForm, saving, allMembers, filtMembers, memberSearch, setMemberSearch, showEmoji, setShowEmoji, showColor, setShowColor, toggleMember, toggleAll, onClose, onSubmit, submitLabel, isEdit = false }: any) {
   return (
-    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={onClose}>
+    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="agenda-form-title">
       <div className="bg-[#1e1e1e] border border-gray-700 rounded-2xl w-full max-w-2xl shadow-2xl max-h-[90vh] overflow-y-auto animate-scale-in" onClick={e => e.stopPropagation()}>
         <div className="p-6 border-b border-gray-800 flex justify-between items-center sticky top-0 bg-[#1e1e1e] z-10">
-          <h2 className="text-xl font-bold">{form.custom_emoji || '📌'} {title}</h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-white transition active:scale-90"><X className="w-6 h-6" /></button>
+          <h2 id="agenda-form-title" className="text-xl font-bold">{form.custom_emoji || '📌'} {title}</h2>
+          <button onClick={onClose} aria-label="Fechar" className="text-gray-400 hover:text-white transition active:scale-90"><X className="w-6 h-6" aria-hidden="true" /></button>
         </div>
         <div className="p-6 space-y-4">
           <input type="text" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} placeholder="Título do evento *" className="w-full bg-[#121212] border border-gray-700 rounded-xl px-4 py-3 focus:border-ohmega-green outline-none transition" />
@@ -955,7 +975,7 @@ function EventFormModal({ title, form, setForm, saving, allMembers, filtMembers,
                     {form.selectedMembers.includes(m.id) && <Check className="w-3 h-3 text-ohmega-dark" />}
                   </div>
                   <div className="w-6 h-6 rounded-full bg-gradient-to-tr from-ohmega-green to-emerald-600 flex items-center justify-center text-[10px] font-bold text-ohmega-dark overflow-hidden flex-shrink-0">
-                    {m.avatar_url ? <img src={m.avatar_url} className="w-full h-full object-cover" /> : m.name?.charAt(0).toUpperCase() ?? '?'}
+                    {m.avatar_url ? <img src={m.avatar_url} alt={m.name ?? 'Avatar'} loading="lazy" className="w-full h-full object-cover" /> : m.name?.charAt(0).toUpperCase() ?? '?'}
                   </div>
                   <span className="text-sm font-medium truncate">{m.name ?? m.email}</span>
                 </button>

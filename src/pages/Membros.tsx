@@ -1,16 +1,21 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { supabase } from '../lib/supabase';
 import { logAudit } from '../lib/audit';
+import { exportToCSV } from '../lib/csv';
 import Sidebar from '../components/Sidebar';
 import ToastContainer, { useToast } from '../components/Toast';
 import ConfirmModal from '../components/ConfirmModal';
 import ConfirmDeleteWithInput from '../components/ConfirmDeleteWithInput';
 import TeamRoleModal from '../components/TeamRoleModal';
 import { useAI } from '../lib/AIContext';
+import { equipeSchema, getFirstZodError } from '../lib/schemas';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import {
   Users, Search, Shield, CalendarDays, Mail, Menu,
-  Plus, X, Trash2, ChevronDown, ChevronRight, Layers, Briefcase, Sparkles, Download,
+  Plus, X, Trash2, ChevronDown, ChevronRight, Layers, Briefcase, Sparkles, Download, FileText,
 } from 'lucide-react';
 
 const ROLES = [
@@ -35,6 +40,7 @@ type ActiveTab = 'membros' | 'equipes';
 
 export default function Membros() {
   const nav = useNavigate();
+  useDocumentTitle('Gerir Equipe');
   const { toasts, addToast, removeToast } = useToast();
 
   const [profile, setProfile]   = useState<any>(null);
@@ -79,7 +85,7 @@ export default function Membros() {
     setProfile(up);
 
     const [membersRes, teamsRes, teamMembersRes, rolesRes] = await Promise.all([
-      supabase.from('users').select('*').order('created_at', { ascending: true }),
+      supabase.from('users').select('*').order('created_at', { ascending: true }).limit(200),
       supabase.from('teams').select('*').order('created_at', { ascending: true }),
       supabase.from('team_members').select('*'),
       supabase.from('team_roles').select('*').order('name'),
@@ -158,7 +164,8 @@ export default function Membros() {
 
   // ── Equipes ─────────────────────────────────────────────────
   const handleCreateTeam = async () => {
-    if (!teamForm.name.trim()) return;
+    const validationError = getFirstZodError(equipeSchema, teamForm);
+    if (validationError) { addToast(validationError, 'error'); return; }
     setSavingTeam(true);
     try {
       const { error } = await supabase.from('teams').insert({
@@ -242,23 +249,42 @@ export default function Membros() {
   const exportCSV = () => {
     const getRoleLabel = (role: string) => ROLES.find(r => r.key === role)?.label ?? role;
     const getMemberTeams = (id: string) => teams.filter(t => teamMembers[t.id]?.some(tm => tm.user_id === id)).map(t => t.name).join(' | ');
-    const rows = [
-      ['Nome', 'Email', 'Cargo', 'Equipes', 'Membro desde'],
-      ...members.map(m => [
+    const headers = ['Nome', 'Email', 'Cargo', 'Equipes', 'Membro desde'];
+    const rows = members.map(m => [
+      m.name ?? '',
+      m.email ?? '',
+      getRoleLabel(m.role),
+      getMemberTeams(m.id),
+      m.joined_project_at ? new Date(m.joined_project_at + 'T00:00:00').toLocaleDateString('pt-BR') : '',
+    ]);
+    exportToCSV(`ohmega-membros-${new Date().toISOString().split('T')[0]}.csv`, headers, rows);
+    addToast('Lista exportada! 📋');
+  };
+
+  const exportPDF = () => {
+    const getRoleLabel = (role: string) => ROLES.find(r => r.key === role)?.label ?? role;
+    const getMemberTeams = (id: string) => teams.filter(t => teamMembers[t.id]?.some(tm => tm.user_id === id)).map(t => t.name).join(', ') || '—';
+    const doc = new jsPDF();
+    doc.setFontSize(16);
+    doc.text('Equipe — Ohmega', 14, 18);
+    doc.setFontSize(10);
+    doc.setTextColor(120);
+    doc.text(`Gerado em ${new Date().toLocaleDateString('pt-BR')}  |  Total: ${members.length} membros`, 14, 26);
+    autoTable(doc, {
+      startY: 32,
+      head: [['Nome', 'Cargo', 'Equipes', 'Membro desde']],
+      body: members.map(m => [
         m.name ?? '',
-        m.email ?? '',
         getRoleLabel(m.role),
         getMemberTeams(m.id),
-        m.joined_project_at ? new Date(m.joined_project_at + 'T00:00:00').toLocaleDateString('pt-BR') : '',
+        m.joined_project_at ? new Date(m.joined_project_at + 'T00:00:00').toLocaleDateString('pt-BR') : '—',
       ]),
-    ];
-    const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
-    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = `ohmega-membros-${new Date().toISOString().split('T')[0]}.csv`;
-    a.click(); URL.revokeObjectURL(url);
-    addToast('Lista exportada! 📋');
+      headStyles: { fillColor: [0, 100, 60] },
+      alternateRowStyles: { fillColor: [245, 245, 245] },
+      styles: { fontSize: 9 },
+    });
+    doc.save(`ohmega-membros-${new Date().toISOString().split('T')[0]}.pdf`);
+    addToast('PDF exportado! 📄');
   };
 
   if (loading) return (
@@ -293,10 +319,16 @@ export default function Membros() {
             </div>
             <div className="flex gap-2 flex-wrap">
               {tab === 'membros' && (
-                <button onClick={exportCSV}
-                  className="flex items-center gap-2 bg-[#1e1e1e] border border-gray-700 text-gray-300 px-4 py-2.5 rounded-xl font-bold hover:border-gray-500 hover:text-white transition-all text-sm active:scale-95">
-                  <Download className="w-4 h-4" />Exportar CSV
-                </button>
+                <>
+                  <button onClick={exportCSV} aria-label="Exportar CSV"
+                    className="flex items-center gap-2 bg-[#1e1e1e] border border-gray-700 text-gray-300 px-4 py-2.5 rounded-xl font-bold hover:border-gray-500 hover:text-white transition-all text-sm active:scale-95">
+                    <Download className="w-4 h-4" />Exportar CSV
+                  </button>
+                  <button onClick={exportPDF} aria-label="Exportar PDF"
+                    className="flex items-center gap-2 bg-[#1e1e1e] border border-gray-700 text-gray-300 px-4 py-2.5 rounded-xl font-bold hover:border-gray-500 hover:text-white transition-all text-sm active:scale-95">
+                    <FileText className="w-4 h-4" />Exportar PDF
+                  </button>
+                </>
               )}
               {tab === 'equipes' && (
                 <>
@@ -380,7 +412,7 @@ export default function Membros() {
                     {/* Avatar */}
                     <div className="w-12 h-12 rounded-full bg-gradient-to-tr from-ohmega-green to-emerald-600 flex items-center justify-center font-bold text-ohmega-dark overflow-hidden flex-shrink-0 shadow-[0_0_10px_rgba(0,255,163,0.15)] group-hover:shadow-[0_0_16px_rgba(0,255,163,0.25)] transition-shadow">
                       {m.avatar_url
-                        ? <img src={m.avatar_url} alt={m.name} className="w-full h-full object-cover" />
+                        ? <img src={m.avatar_url} alt={m.name} loading="lazy" className="w-full h-full object-cover" />
                         : <span className="text-lg">{m.name?.charAt(0).toUpperCase() ?? '?'}</span>}
                     </div>
 
@@ -508,7 +540,7 @@ export default function Membros() {
                             <div key={tm.id} className="flex items-center gap-3 bg-[#0e0e0e] rounded-xl p-3 border border-gray-800 group">
                               <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-ohmega-green to-emerald-600 flex items-center justify-center text-xs font-bold text-ohmega-dark overflow-hidden flex-shrink-0">
                                 {u?.avatar_url
-                                  ? <img src={u.avatar_url} className="w-full h-full object-cover" />
+                                  ? <img src={u.avatar_url} alt={u?.name ?? 'Avatar'} loading="lazy" className="w-full h-full object-cover" />
                                   : u?.name?.charAt(0).toUpperCase() ?? '?'}
                               </div>
                               <div className="flex-1 min-w-0">
@@ -553,11 +585,11 @@ export default function Membros() {
 
       {/* Modal: Nova Equipe */}
       {showTeamModal && (
-        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={() => setShowTeamModal(false)}>
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={() => setShowTeamModal(false)} role="dialog" aria-modal="true" aria-labelledby="equipe-modal-title">
           <div className="bg-[#1e1e1e] border border-gray-700 rounded-2xl w-full max-w-md shadow-2xl animate-scale-in" onClick={e => e.stopPropagation()}>
             <div className="p-6 border-b border-gray-800 flex justify-between items-center">
-              <h2 className="text-xl font-bold flex items-center gap-2"><Layers className="w-5 h-5 text-ohmega-green" />Nova Equipe</h2>
-              <button onClick={() => setShowTeamModal(false)} className="text-gray-400 hover:text-white transition active:scale-90"><X className="w-6 h-6" /></button>
+              <h2 id="equipe-modal-title" className="text-xl font-bold flex items-center gap-2"><Layers className="w-5 h-5 text-ohmega-green" />Nova Equipe</h2>
+              <button onClick={() => setShowTeamModal(false)} aria-label="Fechar" className="text-gray-400 hover:text-white transition active:scale-90"><X className="w-6 h-6" aria-hidden="true" /></button>
             </div>
             <div className="p-6 space-y-4">
               {/* Preview */}

@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { supabase } from '../lib/supabase';
 import { logAudit } from '../lib/audit';
 import Sidebar from '../components/Sidebar';
@@ -16,6 +17,7 @@ import { sendWelcomeEmail, isEmailConfigured } from '../lib/email';
 
 function Profile() {
   const navigate = useNavigate();
+  useDocumentTitle('Meu Perfil');
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -86,10 +88,18 @@ function Profile() {
       setOriginalJoined(userProfile.joined_project_at || '');
       setEmailNotif(userProfile.notif_email ?? false);
 
-      // Estado atual do push
+      // Estado atual do push (com timeout para não travar se SW não estiver registrado)
       setPushPermission(getPushPermission());
-      const active = await hasPushSubscription();
-      setPushActive(active);
+      try {
+        const pushCheck = Promise.race([
+          hasPushSubscription(),
+          new Promise<boolean>(resolve => setTimeout(() => resolve(false), 3000)),
+        ]);
+        const active = await pushCheck;
+        setPushActive(active);
+      } catch {
+        setPushActive(false);
+      }
 
       setLoading(false);
     }
@@ -99,6 +109,13 @@ function Profile() {
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    const ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+    if (!ALLOWED_MIME.includes(file.type)) {
+      setIsError(true);
+      setMessage('Formato inválido! Use apenas JPG, PNG, WebP ou GIF. 📸');
+      return;
+    }
 
     const maxSizeMB = 2;
     if (file.size > maxSizeMB * 1024 * 1024) {

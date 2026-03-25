@@ -1,0 +1,127 @@
+export type ChangelogType = 'nova_funcao' | 'melhoria' | 'correcao' | 'seguranca';
+
+export interface ChangelogEntry {
+  id: number;
+  version: string;
+  date: string;
+  title: string;
+  description: string;
+  type: ChangelogType;
+}
+
+export const changelog: ChangelogEntry[] = [
+  {
+    id: 14,
+    version: '3.2',
+    date: '2026-03-24',
+    title: 'Exports CSV corrigidos',
+    description: 'Agora os exports CSV abrem corretamente no Excel com acentos e colunas separadas.',
+    type: 'correcao',
+  },
+  {
+    id: 13,
+    version: '3.2',
+    date: '2026-03-24',
+    title: 'Última atualização no Dashboard',
+    description: 'O painel agora mostra qual a versão mais recente do sistema e quando foi atualizado.',
+    type: 'nova_funcao',
+  },
+  {
+    id: 12,
+    version: '3.2',
+    date: '2026-03-24',
+    title: 'Mensagens mais divertidas',
+    description: 'Novas mensagens de erro e loading com trocadilhos elétricos. Deu curto? Agora com mais humor!',
+    type: 'melhoria',
+  },
+  {
+    id: 11,
+    version: '3.2',
+    date: '2026-03-24',
+    title: 'Correção Agenda — projetos sem prazo',
+    description: 'Projetos sem data final não aparecem mais como atrasados na agenda. Início já passado agora mostra como concluído.',
+    type: 'correcao',
+  },
+  {
+    id: 10,
+    version: '3.1',
+    date: '2026-03-23',
+    title: 'Página de Atualizações',
+    description: 'Agora você pode ver tudo que mudou no sistema diretamente por aqui.',
+    type: 'nova_funcao',
+  },
+  {
+    id: 9,
+    version: '3.1',
+    date: '2026-03-23',
+    title: 'Rascunhos salvos automaticamente',
+    description: 'Formulários de criação salvam o que você digitou. Feche e abra o site: seu rascunho continua lá.',
+    type: 'nova_funcao',
+  },
+  {
+    id: 8,
+    version: '3.1',
+    date: '2026-03-23',
+    title: 'Melhorias de segurança',
+    description: 'Proteções adicionadas contra conteúdo malicioso e uploads inválidos.',
+    type: 'seguranca',
+  },
+  {
+    id: 7,
+    version: '3.0',
+    date: '2026-03-20',
+    title: 'Sino de notificações clicável',
+    description: 'O sino na barra agora abre um painel com as notificações recentes.',
+    type: 'melhoria',
+  },
+  {
+    id: 6,
+    version: '3.0',
+    date: '2026-03-19',
+    title: 'Agenda — recorrência e prioridades',
+    description: 'Eventos podem ser recorrentes (semanal, mensal) e agora têm níveis de prioridade.',
+    type: 'nova_funcao',
+  },
+  {
+    id: 5,
+    version: '3.0',
+    date: '2026-03-15',
+    title: 'Assistente IA Ohmega',
+    description: 'O botão Ω na tela abre o assistente de inteligência artificial da equipe.',
+    type: 'nova_funcao',
+  },
+  {
+    id: 4,
+    version: '2.5',
+    date: '2026-02-28',
+    title: 'Chat em tempo real nos projetos',
+    description: 'Cada projeto tem um chat interno para a equipe discutir andamento e tirar dúvidas.',
+    type: 'nova_funcao',
+  },
+  {
+    id: 3,
+    version: '2.5',
+    date: '2026-02-20',
+    title: 'Notificações por email e push',
+    description: 'Ative notificações no seu Perfil para receber alertas de novos comunicados e eventos.',
+    type: 'nova_funcao',
+  },
+  {
+    id: 2,
+    version: '2.0',
+    date: '2026-01-15',
+    title: 'Almoxarifado digital',
+    description: 'Controle de materiais e equipamentos da equipe, com histórico de movimentações.',
+    type: 'nova_funcao',
+  },
+  {
+    id: 1,
+    version: '1.0',
+    date: '2025-11-01',
+    title: 'Lançamento do Ohmega',
+    description: 'Plataforma de gestão da equipe entrou no ar com Dashboard, Agenda e Comunicados.',
+    type: 'nova_funcao',
+  },
+];
+
+export const LATEST_CHANGELOG_ID = Math.max(...changelog.map(e => e.id));
