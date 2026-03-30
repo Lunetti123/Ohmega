@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { supabase } from '../lib/supabase';
 import Sidebar from '../components/Sidebar';
-import { TrendingUp, Zap, Users, MessageSquare, Clock, DollarSign, BarChart3, Cpu, Menu } from 'lucide-react';
+import { TrendingUp, Zap, Users, MessageSquare, Clock, DollarSign, BarChart3, Cpu, Menu, Download } from 'lucide-react';
+import * as XLSX from 'xlsx';
 
 function StatCard({ label, value, sub, color, bg, icon }: any) {
   return (
@@ -19,6 +21,7 @@ function StatCard({ label, value, sub, color, bg, icon }: any) {
 
 export default function Stats() {
   const nav = useNavigate();
+  useDocumentTitle('Estatísticas');
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [sidebar, setSidebar] = useState(() => window.innerWidth >= 768);
@@ -114,6 +117,22 @@ export default function Stats() {
   const maxUserTokens = topUsers[0]?.[1] ?? 1;
   const maxHourCount = Math.max(...Object.values(byHour), 1);
 
+  function exportExcel() {
+    const rows = usage.map(u => ({
+      'Data/Hora': new Date(u.created_at).toLocaleString('pt-BR'),
+      'Usuário': u.user_name ?? '—',
+      'Tokens Input': u.tokens_input ?? 0,
+      'Tokens Output': u.tokens_output ?? 0,
+      'Total Tokens': (u.tokens_input ?? 0) + (u.tokens_output ?? 0),
+      'Contexto': u.context_type ?? '—',
+      'Custo USD': ((u.tokens_input ?? 0) * 0.00000015 + (u.tokens_output ?? 0) * 0.0000006).toFixed(6),
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Stats IA');
+    XLSX.writeFile(wb, `stats-ia-ohmega-${new Date().toISOString().slice(0, 10)}.xlsx`);
+  }
+
   return (
     <div className="min-h-screen bg-ohmega-dark text-white flex overflow-hidden">
       <Sidebar isOpen={sidebar} onToggle={() => setSidebar(p => !p)} active="stats" profile={profile} />
@@ -122,19 +141,29 @@ export default function Stats() {
         <div className="p-4 md:p-8 max-w-6xl mx-auto">
 
           {/* Header */}
-          <div className="mb-6 md:mb-8 animate-fade-in-up flex items-center gap-3">
-            <button onClick={() => setSidebar(p => !p)} className="md:hidden p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition">
-              <Menu className="w-5 h-5" />
-            </button>
-            <div>
-              <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight flex items-center gap-3">
-                <div className="w-9 h-9 md:w-10 md:h-10 rounded-xl bg-ohmega-green/15 border border-ohmega-green/30 flex items-center justify-center flex-shrink-0">
-                  <TrendingUp className="w-4 h-4 md:w-5 md:h-5 text-ohmega-green" />
-                </div>
-                Stats da IA
-              </h1>
-              <p className="text-gray-400 mt-1 text-sm">Métricas de uso do assistente IA — acesso restrito ao desenvolvedor.</p>
+          <div className="mb-6 md:mb-8 animate-fade-in-up flex items-start justify-between gap-4 flex-wrap">
+            <div className="flex items-center gap-3">
+              <button onClick={() => setSidebar(p => !p)} className="md:hidden p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition">
+                <Menu className="w-5 h-5" />
+              </button>
+              <div>
+                <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight flex items-center gap-3">
+                  <div className="w-9 h-9 md:w-10 md:h-10 rounded-xl bg-ohmega-green/15 border border-ohmega-green/30 flex items-center justify-center flex-shrink-0">
+                    <TrendingUp className="w-4 h-4 md:w-5 md:h-5 text-ohmega-green" />
+                  </div>
+                  Stats da IA
+                </h1>
+                <p className="text-gray-400 mt-1 text-sm">Métricas de uso do assistente IA — acesso restrito ao desenvolvedor.</p>
+              </div>
             </div>
+            <button
+              onClick={exportExcel}
+              className="flex items-center gap-2 px-4 py-2 bg-ohmega-green/10 border border-ohmega-green/20 text-ohmega-green hover:bg-ohmega-green/20 rounded-xl text-sm font-medium transition-colors"
+              aria-label="Exportar dados em Excel"
+            >
+              <Download className="w-4 h-4" />
+              Exportar Excel
+            </button>
           </div>
 
           {/* Tokens */}

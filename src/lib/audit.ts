@@ -25,6 +25,6 @@ export async function logAudit(
       entity_id: entityId || null,
     });
   } catch (err) {
-    console.error('Erro ao registrar auditoria:', err);
+    if (import.meta.env.DEV) console.error('Erro ao registrar auditoria:', err);
   }
 }

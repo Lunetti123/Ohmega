@@ -1,5 +1,9 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { usePersistentState } from '../hooks/usePersistentState';
+import { projetoSchema, getFirstZodError } from '../lib/schemas';
+import { useKeyPress } from '../hooks/useKeyPress';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { supabase } from '../lib/supabase';
 import { logAudit } from '../lib/audit';
 import Sidebar from '../components/Sidebar';
@@ -9,8 +13,10 @@ import { useAI } from '../lib/AIContext';
 import {
   FolderKanban, Plus, X, Search, Trash2, ChevronRight,
   Clock, Calendar, Sparkles, LayoutGrid, List, Menu,
-  Pencil, Copy, UserCheck, ArrowLeft,
+  Pencil, Copy, UserCheck, ArrowLeft, FileText,
 } from 'lucide-react';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 
 const TYPES = [
   { key: 'projeto',   label: 'Projeto',   color: '#3B82F6', emoji: '🚀', desc: 'Desenvolvimento, implementação ou produto final',   defaultColor: '#3B82F6' },
@@ -48,6 +54,7 @@ const getTypeCfg   = (t: string) => TYPES.find(x => x.key === t)   ?? TYPES[0];
 
 export default function Projetos() {
   const nav = useNavigate();
+  useDocumentTitle('Projetos e Atividades');
   const { toasts, addToast, removeToast } = useToast();
 
   const [profile, setProfile]             = useState<any>(null);
@@ -61,8 +68,9 @@ export default function Projetos() {
   const [filterStatus, setFilterStatus]   = useState('all');
   const [filterType, setFilterType]       = useState('all');
   const [showModal, setShowModal]         = useState(false);
+  useKeyPress('Escape', () => setShowModal(false), showModal);
   const [formStep, setFormStep]           = useState<0 | 1>(0);
-  const [form, setForm]                   = useState({ ...EMPTY_FORM });
+  const [form, setForm, clearFormDraft]   = usePersistentState('projeto_rascunho', { ...EMPTY_FORM });
   const [saving, setSaving]               = useState(false);
   const [confirmDel, setConfirmDel]       = useState<string | null>(null);
   const [editingProject, setEditingProject] = useState<any | null>(null);
@@ -92,7 +100,7 @@ export default function Projetos() {
     setProfile(up);
 
     const [projRes, tasksRes, membersRes, usersRes] = await Promise.all([
-      supabase.from('projects').select('*').order('created_at', { ascending: false }),
+      supabase.from('projects').select('*').order('created_at', { ascending: false }).limit(100),
       supabase.from('project_tasks').select('project_id, status'),
       supabase.from('project_members').select('project_id'),
       supabase.from('users').select('id,name,role').neq('role', 'public'),
@@ -122,8 +130,37 @@ export default function Projetos() {
 
   const canManage = profile?.role !== 'public';
 
+  const exportPDF = () => {
+    const getStatusLabel = (s: string) => STATUSES.find(x => x.key === s)?.label ?? s;
+    const getTypeLabel   = (t: string) => TYPES.find(x => x.key === t)?.label ?? t;
+    const getPrioLabel   = (p: string) => PRIORITIES.find(x => x.key === p)?.label.replace(/🔴|🟡|🟢\s*/u, '') ?? p;
+    const doc = new jsPDF();
+    doc.setFontSize(16);
+    doc.text('Projetos e Atividades — Ohmega', 14, 18);
+    doc.setFontSize(10);
+    doc.setTextColor(120);
+    doc.text(`Gerado em ${new Date().toLocaleDateString('pt-BR')}  |  Total: ${projects.length} registros`, 14, 26);
+    autoTable(doc, {
+      startY: 32,
+      head: [['Título', 'Tipo', 'Status', 'Prioridade', 'Tarefas', 'Início']],
+      body: projects.map(p => [
+        p.title ?? '',
+        getTypeLabel(p.type),
+        getStatusLabel(p.status),
+        getPrioLabel(p.priority),
+        taskCounts[p.id] ? `${taskCounts[p.id].done}/${taskCounts[p.id].total}` : '0/0',
+        p.start_date ? new Date(p.start_date + 'T00:00:00').toLocaleDateString('pt-BR') : '—',
+      ]),
+      headStyles: { fillColor: [0, 100, 60] },
+      alternateRowStyles: { fillColor: [245, 245, 245] },
+      styles: { fontSize: 9 },
+    });
+    doc.save(`ohmega-projetos-${new Date().toISOString().split('T')[0]}.pdf`);
+    addToast('PDF exportado! 📄');
+  };
+
   const openNewModal = () => {
-    setForm({ ...EMPTY_FORM });
+    clearFormDraft();
     setFormStep(0);
     setShowModal(true);
   };
@@ -135,7 +172,8 @@ export default function Projetos() {
   };
 
   const handleCreate = async () => {
-    if (!form.title) return;
+    const validationError = getFirstZodError(projetoSchema, form);
+    if (validationError) { addToast(validationError); return; }
     setSaving(true);
     try {
       const { data, error } = await supabase.from('projects').insert({
@@ -168,7 +206,7 @@ export default function Projetos() {
       await logAudit('Criou projeto', `${ty.emoji} ${form.title}`, 'project', data?.id);
       addToast(form.end_date ? `${ty.emoji} Criado e adicionado à agenda! 📅` : `${ty.emoji} ${ty.label} criado com sucesso!`);
       setShowModal(false);
-      setForm({ ...EMPTY_FORM });
+      clearFormDraft();
       fetchAll();
     } catch (e: any) {
       addToast('⚡ Curto-circuito! ' + e.message, 'error');
@@ -401,12 +439,18 @@ export default function Projetos() {
                 <p className="text-gray-400 mt-1 text-sm">Projetos, pesquisas, atividades e competições da equipe. 🔋</p>
               </div>
             </div>
-            {canManage && (
-              <button onClick={openNewModal}
-                className="flex items-center gap-2 bg-ohmega-green text-ohmega-dark px-4 md:px-5 py-2.5 rounded-xl font-bold hover:bg-emerald-400 hover:shadow-[0_0_18px_rgba(0,255,163,0.35)] hover:scale-105 active:scale-95 transition-all text-sm">
-                <Plus className="w-4 h-4" />Novo Registro
+            <div className="flex gap-2 flex-wrap">
+              <button onClick={exportPDF} aria-label="Exportar PDF"
+                className="flex items-center gap-2 bg-[#1e1e1e] border border-gray-700 text-gray-300 px-4 py-2.5 rounded-xl font-bold hover:border-gray-500 hover:text-white transition-all text-sm active:scale-95">
+                <FileText className="w-4 h-4" />Exportar PDF
               </button>
-            )}
+              {canManage && (
+                <button onClick={openNewModal}
+                  className="flex items-center gap-2 bg-ohmega-green text-ohmega-dark px-4 md:px-5 py-2.5 rounded-xl font-bold hover:bg-emerald-400 hover:shadow-[0_0_18px_rgba(0,255,163,0.35)] hover:scale-105 active:scale-95 transition-all text-sm">
+                  <Plus className="w-4 h-4" />Novo Registro
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Stats por tipo — clicável para filtrar */}

@@ -1,0 +1,14 @@
+User-agent: *
+Disallow: /dashboard
+Disallow: /profile
+Disallow: /agenda
+Disallow: /auditoria
+Disallow: /comunicados
+Disallow: /membros
+Disallow: /almoxarifado
+Disallow: /projetos
+Disallow: /stats
+Disallow: /atualizacoes
+
+Allow: /
+Allow: /login

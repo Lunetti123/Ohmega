@@ -28,7 +28,7 @@ export async function requestPushPermission(): Promise<NotificationPermission> {
 /** Cria/atualiza subscription e salva no Supabase */
 export async function subscribeToPush(userId: string): Promise<boolean> {
   if (!VAPID_PUBLIC_KEY) {
-    console.warn('[Ohmega] VITE_VAPID_PUBLIC_KEY não configurada. Push desativado.');
+    if (import.meta.env.DEV) console.warn('[Ohmega] VITE_VAPID_PUBLIC_KEY não configurada. Push desativado.');
     return false;
   }
   try {
@@ -54,7 +54,7 @@ export async function subscribeToPush(userId: string): Promise<boolean> {
 
     return !error;
   } catch (e) {
-    console.error('[Ohmega] Falha ao criar subscription push:', e);
+    if (import.meta.env.DEV) console.error('[Ohmega] Falha ao criar subscription push:', e);
     return false;
   }
 }
@@ -73,7 +73,7 @@ export async function unsubscribeFromPush(userId: string): Promise<boolean> {
     }
     return true;
   } catch (e) {
-    console.error('[Ohmega] Falha ao remover subscription:', e);
+    if (import.meta.env.DEV) console.error('[Ohmega] Falha ao remover subscription:', e);
     return false;
   }
 }

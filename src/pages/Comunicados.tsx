@@ -1,4 +1,8 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
+import { usePersistentState } from '../hooks/usePersistentState';
+import { comunicadoSchema, getFirstZodError } from '../lib/schemas';
+import { useKeyPress } from '../hooks/useKeyPress';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { logAudit } from '../lib/audit';
@@ -46,6 +50,7 @@ function markAllRead(ids: string[]) {
 
 export default function Comunicados() {
   const nav = useNavigate();
+  useDocumentTitle('Comunicados');
   const { toasts, addToast, removeToast } = useToast();
   const { openPanel, pendingFormFill, clearFormFill } = useAI();
 
@@ -55,13 +60,17 @@ export default function Comunicados() {
   const [items, setItems]           = useState<any[]>([]);
   const [showModal, setShowModal]   = useState(false);
   const [saving, setSaving]         = useState(false);
+  useKeyPress('Escape', () => setShowModal(false), showModal);
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
   const [filterType, setFilterType] = useState('all');
   const [search, setSearch]         = useState('');
   const [readIds, setReadIds]       = useState<Set<string>>(getReadIds);
   const [showOnlyUnread, setShowOnlyUnread] = useState(false);
+  const [hasMore, setHasMore]               = useState(false);
+  const [loadingMore, setLoadingMore]       = useState(false);
 
-  const [form, setForm] = useState({ title: '', body: '', type: 'info', is_pinned: false });
+  const FORM_INITIAL = { title: '', body: '', type: 'info', is_pinned: false };
+  const [form, setForm, clearFormDraft] = usePersistentState('comunicado_rascunho', FORM_INITIAL);
   const markAllTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Form-fill via IA
@@ -86,18 +95,36 @@ export default function Comunicados() {
       .from('comunicados')
       .select('*')
       .order('is_pinned', { ascending: false })
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .limit(50);
 
     if (err) {
       console.warn('Tabela comunicados não encontrada.');
       setItems([]);
+      setHasMore(false);
     } else {
       setItems(data ?? []);
+      setHasMore((data?.length ?? 0) === 50);
     }
     setLoading(false);
   }, [nav]);
 
   useEffect(() => { fetchAll(); }, [fetchAll]);
+
+  const loadMore = useCallback(async () => {
+    setLoadingMore(true);
+    const { data } = await supabase
+      .from('comunicados')
+      .select('*')
+      .order('is_pinned', { ascending: false })
+      .order('created_at', { ascending: false })
+      .range(items.length, items.length + 49);
+    if (data) {
+      setItems(prev => [...prev, ...data.filter(d => !prev.some(p => p.id === d.id))]);
+      setHasMore(data.length === 50);
+    }
+    setLoadingMore(false);
+  }, [items.length]);
 
   // Realtime: novos comunicados aparecem ao vivo
   useEffect(() => {
@@ -143,7 +170,8 @@ export default function Comunicados() {
   const canCreate = profile?.role !== 'public';
 
   const handleCreate = async () => {
-    if (!form.title) return;
+    const validationError = getFirstZodError(comunicadoSchema, form);
+    if (validationError) { addToast(validationError); return; }
     setSaving(true);
     try {
       const { error } = await supabase.from('comunicados').insert({
@@ -175,7 +203,7 @@ export default function Comunicados() {
       }
 
       setShowModal(false);
-      setForm({ title: '', body: '', type: 'info', is_pinned: false });
+      clearFormDraft();
       addToast('Sinal transmitido! 📢');
     } catch (e: any) {
       addToast('🔥 Fusível queimado! ' + e.message, 'error');
@@ -308,7 +336,7 @@ export default function Comunicados() {
             </div>
           )}
 
-          <div className="space-y-4">
+          <div className="space-y-4" id="comunicados-list">
             {filtered.map((item, idx) => {
               const cfg = TYPES.find(t => t.key === item.type) ?? TYPES[0];
               const Icon = cfg.icon;
@@ -387,16 +415,29 @@ export default function Comunicados() {
               );
             })}
           </div>
+
+          {/* Carregar mais */}
+          {hasMore && (
+            <div className="flex justify-center py-4">
+              <button
+                onClick={loadMore}
+                disabled={loadingMore}
+                className="px-6 py-2.5 rounded-xl border border-gray-700 text-gray-400 hover:text-white hover:border-gray-500 hover:bg-gray-800 transition text-sm font-medium disabled:opacity-50"
+              >
+                {loadingMore ? 'Carregando...' : 'Carregar mais'}
+              </button>
+            </div>
+          )}
         </div>
       </main>
 
       {/* Modal Criar */}
       {showModal && (
-        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={() => setShowModal(false)}>
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={() => setShowModal(false)} role="dialog" aria-modal="true" aria-labelledby="comunicado-modal-title">
           <div className="bg-[#1e1e1e] border border-gray-700 rounded-2xl w-full max-w-lg shadow-2xl animate-scale-in" onClick={e => e.stopPropagation()}>
             <div className="p-6 border-b border-gray-800 flex justify-between items-center">
-              <h2 className="text-xl font-bold flex items-center gap-2"><Megaphone className="w-5 h-5 text-ohmega-green" />Novo Comunicado</h2>
-              <button onClick={() => setShowModal(false)} className="text-gray-400 hover:text-white transition active:scale-90"><X className="w-6 h-6" /></button>
+              <h2 id="comunicado-modal-title" className="text-xl font-bold flex items-center gap-2"><Megaphone className="w-5 h-5 text-ohmega-green" />Novo Comunicado</h2>
+              <button onClick={() => setShowModal(false)} aria-label="Fechar" className="text-gray-400 hover:text-white transition active:scale-90"><X className="w-6 h-6" aria-hidden="true" /></button>
             </div>
             <div className="p-6 space-y-4">
               <input

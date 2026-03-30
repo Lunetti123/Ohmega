@@ -126,7 +126,7 @@ function Home() {
                   {m.avatar_url ? (
                     <img
                       src={m.avatar_url}
-                      alt={m.name}
+                      alt={m.name ?? undefined}
                       loading="lazy"
                       className="w-full h-full object-cover"
                     />

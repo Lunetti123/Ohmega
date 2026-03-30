@@ -42,7 +42,7 @@ export async function sendEmail(params: EmailParams): Promise<boolean> {
     );
     return true;
   } catch (e) {
-    console.error('[Ohmega] Falha ao enviar email:', e);
+    if (import.meta.env.DEV) console.error('[Ohmega] Falha ao enviar email:', e);
     return false;
   }
 }

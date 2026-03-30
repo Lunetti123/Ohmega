@@ -1,4 +1,7 @@
-const OPENAI_KEY = import.meta.env.VITE_OPENAI_API_KEY as string;
+// ⚠️ A chave OpenAI agora fica no servidor (Supabase Edge Function "swift-task").
+// O frontend nunca vê a chave — envia apenas as mensagens ao proxy.
+import { supabase } from './supabase';
+
 const MODEL = 'gpt-4o-mini';
 
 export interface ChatMessage {
@@ -6,28 +9,25 @@ export interface ChatMessage {
   content: string;
 }
 
+/** Chama o proxy seguro na Edge Function "swift-task". */
+async function callProxy(
+  messages: ChatMessage[],
+  maxTokens = 1200,
+): Promise<any> {
+  const { data, error } = await supabase.functions.invoke('swift-task', {
+    body: { model: MODEL, messages, max_tokens: maxTokens, temperature: 0.7 },
+  });
+
+  if (error) throw new Error(error.message ?? 'Erro ao chamar a IA.');
+  if (data?.error) throw new Error(data.error?.message ?? data.error ?? 'Erro da IA.');
+  return data;
+}
+
 export async function chatCompletionWithHistory(
   messages: ChatMessage[],
   maxTokens = 1200,
 ): Promise<{ content: string; tokens_input: number; tokens_output: number }> {
-  const res = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${OPENAI_KEY}`,
-    },
-    body: JSON.stringify({
-      model: MODEL,
-      messages,
-      temperature: 0.7,
-      max_tokens: maxTokens,
-    }),
-  });
-  if (!res.ok) {
-    const err = await res.json();
-    throw new Error(err.error?.message ?? 'Erro na API OpenAI');
-  }
-  const data = await res.json();
+  const data = await callProxy(messages, maxTokens);
   return {
     content: data.choices[0].message.content as string,
     tokens_input: data.usage?.prompt_tokens ?? 0,
@@ -36,27 +36,10 @@ export async function chatCompletionWithHistory(
 }
 
 async function chatCompletion(systemPrompt: string, userPrompt: string): Promise<string> {
-  const res = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${OPENAI_KEY}`,
-    },
-    body: JSON.stringify({
-      model: MODEL,
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user',   content: userPrompt },
-      ],
-      temperature: 0.7,
-      max_tokens: 1200,
-    }),
-  });
-  if (!res.ok) {
-    const err = await res.json();
-    throw new Error(err.error?.message ?? 'Erro na API OpenAI');
-  }
-  const data = await res.json();
+  const data = await callProxy([
+    { role: 'system', content: systemPrompt },
+    { role: 'user',   content: userPrompt },
+  ]);
   return data.choices[0].message.content as string;
 }
 

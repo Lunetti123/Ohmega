@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { supabase } from '../lib/supabase';
 import Sidebar from '../components/Sidebar';
-import { BarChart3, Search, Menu } from 'lucide-react';
+import { BarChart3, Search, Menu, Download } from 'lucide-react';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 
 const ACTION_ICONS: Record<string, string> = {
   'Criou evento': '📅', 'Apagou evento': '🗑️', 'Alterou status': '🔄',
@@ -27,6 +30,7 @@ function getActionBorderColor(action: string): string {
 
 function Auditoria() {
   const nav = useNavigate();
+  useDocumentTitle('Auditoria');
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [sidebar, setSidebar] = useState(() => window.innerWidth >= 768);
@@ -90,6 +94,30 @@ function Auditoria() {
 
   const grouped = groupByDate(filtered);
 
+  function exportPDF() {
+    const doc = new jsPDF();
+    doc.setFontSize(16);
+    doc.text('Auditoria do Sistema — Ohmega', 14, 16);
+    doc.setFontSize(10);
+    doc.setTextColor(120);
+    doc.text(`Exportado em ${new Date().toLocaleString('pt-BR')} · ${filtered.length} registros`, 14, 24);
+    autoTable(doc, {
+      startY: 30,
+      head: [['Data/Hora', 'Usuário', 'Ação', 'Detalhes']],
+      body: filtered.map(l => [
+        new Date(l.created_at).toLocaleString('pt-BR'),
+        l.user_name ?? '—',
+        l.action ?? '—',
+        l.details ?? '—',
+      ]),
+      headStyles: { fillColor: [0, 90, 59], textColor: 255, fontStyle: 'bold' },
+      alternateRowStyles: { fillColor: [245, 245, 245] },
+      styles: { fontSize: 8, cellPadding: 3 },
+      columnStyles: { 3: { cellWidth: 70 } },
+    });
+    doc.save(`auditoria-ohmega-${new Date().toISOString().slice(0, 10)}.pdf`);
+  }
+
   if (loading) return <div className="h-screen bg-ohmega-dark flex flex-col items-center justify-center text-ohmega-green gap-4"><div className="w-12 h-12 border-4 border-ohmega-green border-t-transparent animate-spin rounded-full" /><p className="font-semibold tracking-widest text-sm uppercase">Lendo o osciloscópio...</p></div>;
 
   return (
@@ -114,6 +142,14 @@ function Auditoria() {
                 <p className="text-gray-400 mt-1 text-sm">Histórico completo de ações. Quem fez o quê e quando.</p>
               </div>
             </div>
+            <button
+              onClick={exportPDF}
+              className="flex items-center gap-2 px-4 py-2 bg-purple-500/10 border border-purple-500/20 text-purple-400 hover:bg-purple-500/20 rounded-xl text-sm font-medium transition-colors"
+              aria-label="Exportar auditoria em PDF"
+            >
+              <Download className="w-4 h-4" />
+              Exportar PDF
+            </button>
           </div>
 
           {/* Stats */}

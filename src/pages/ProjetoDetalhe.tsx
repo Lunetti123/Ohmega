@@ -1065,7 +1065,7 @@ export default function ProjetoDetalhe() {
                                   <span className="flex items-center gap-1 text-[10px] text-gray-500">
                                     <span className="w-4 h-4 rounded-full bg-gradient-to-tr from-ohmega-green to-emerald-600 flex items-center justify-center text-[8px] font-bold text-ohmega-dark flex-shrink-0 overflow-hidden">
                                       {assignedUser?.avatar_url
-                                        ? <img src={assignedUser.avatar_url} className="w-full h-full object-cover rounded-full" />
+                                        ? <img src={assignedUser.avatar_url} alt={task.assigned_to_name} loading="lazy" className="w-full h-full object-cover rounded-full" />
                                         : task.assigned_to_name.charAt(0).toUpperCase()}
                                     </span>
                                     {task.assigned_to_name}
@@ -1127,7 +1127,7 @@ export default function ProjetoDetalhe() {
                 return (
                   <div key={m.id} className="bg-[#161616] border border-gray-800 rounded-2xl p-4 flex items-center gap-4 hover:border-gray-700 transition">
                     <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-ohmega-green to-emerald-600 flex items-center justify-center font-bold text-ohmega-dark overflow-hidden flex-shrink-0">
-                      {u?.avatar_url ? <img src={u.avatar_url} className="w-full h-full object-cover" /> : u?.name?.charAt(0).toUpperCase() ?? '?'}
+                      {u?.avatar_url ? <img src={u.avatar_url} alt={u?.name ?? 'Avatar'} loading="lazy" className="w-full h-full object-cover" /> : u?.name?.charAt(0).toUpperCase() ?? '?'}
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="font-bold text-white">{u?.name ?? 'Membro'}</p>
@@ -1193,7 +1193,7 @@ export default function ProjetoDetalhe() {
                     <div key={c.id} className="bg-[#161616] border border-gray-800 rounded-xl p-4">
                       <div className="flex items-center gap-2 mb-2">
                         <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-ohmega-green to-emerald-600 flex items-center justify-center text-xs font-bold text-ohmega-dark flex-shrink-0 overflow-hidden">
-                          {cu?.avatar_url ? <img src={cu.avatar_url} className="w-full h-full object-cover" /> : c.user_name?.charAt(0).toUpperCase() ?? '?'}
+                          {cu?.avatar_url ? <img src={cu.avatar_url} alt={c.user_name ?? 'Avatar'} loading="lazy" className="w-full h-full object-cover" /> : c.user_name?.charAt(0).toUpperCase() ?? '?'}
                         </div>
                         <span className="font-bold text-sm text-white">{c.user_name}</span>
                         <span className="text-[10px] text-gray-500 ml-auto">{new Date(c.created_at).toLocaleString('pt-BR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
@@ -1560,7 +1560,7 @@ export default function ProjetoDetalhe() {
                                 {isUser && (
                                   <div className="w-6 h-6 rounded-full bg-gradient-to-tr from-ohmega-green to-emerald-600 flex items-center justify-center flex-shrink-0 mt-0.5 overflow-hidden">
                                     {msgUser?.avatar_url
-                                      ? <img src={msgUser.avatar_url} className="w-full h-full object-cover" />
+                                      ? <img src={msgUser.avatar_url} alt={msgUser?.name ?? 'Avatar'} loading="lazy" className="w-full h-full object-cover" />
                                       : <span className="text-[8px] font-bold text-ohmega-dark">{profile?.name?.charAt(0).toUpperCase()}</span>}
                                   </div>
                                 )}

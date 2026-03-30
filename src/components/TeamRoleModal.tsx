@@ -69,8 +69,8 @@ export default function TeamRoleModal({
               <p className="text-[10px] text-gray-500">{roles.length} cargo{roles.length !== 1 ? 's' : ''} cadastrado{roles.length !== 1 ? 's' : ''}</p>
             </div>
           </div>
-          <button onClick={onClose} className="text-gray-400 hover:text-white transition active:scale-90">
-            <X className="w-5 h-5" />
+          <button onClick={onClose} aria-label="Fechar" className="text-gray-400 hover:text-white transition active:scale-90">
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
