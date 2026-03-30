@@ -4,19 +4,30 @@ import { supabase } from '../lib/supabase';
 
 // Posições predefinidas ao redor do símbolo Ω (em porcentagem relativa ao container)
 const FLOAT_POSITIONS = [
-  { top: '8%',  left: '10%',  delay: '0s'    },
-  { top: '8%',  left: '78%',  delay: '0.6s'  },
-  { top: '32%', left: '2%',   delay: '1.2s'  },
-  { top: '32%', left: '88%',  delay: '0.3s'  },
-  { top: '60%', left: '5%',   delay: '0.9s'  },
-  { top: '60%', left: '84%',  delay: '1.5s'  },
-  { top: '80%', left: '18%',  delay: '0.4s'  },
-  { top: '80%', left: '72%',  delay: '1.1s'  },
+  { top: '8%', left: '10%', delay: '0s' },
+  { top: '8%', left: '78%', delay: '0.6s' },
+  { top: '32%', left: '2%', delay: '1.2s' },
+  { top: '32%', left: '88%', delay: '0.3s' },
+  { top: '60%', left: '5%', delay: '0.9s' },
+  { top: '60%', left: '84%', delay: '1.5s' },
+  { top: '80%', left: '18%', delay: '0.4s' },
+  { top: '80%', left: '72%', delay: '1.1s' },
 ];
+
+interface HomeMember {
+  id: string;
+  name: string | null;
+  avatar_url: string | null;
+  role: string;
+}
+
+// Cache em nível de módulo — persiste entre navegações sem precisar de store
+let cachedMembers: HomeMember[] | null = null;
 
 function Home() {
   const navigate = useNavigate();
-  const [members, setMembers] = useState<any[]>([]);
+  const [members, setMembers] = useState<HomeMember[]>(cachedMembers ?? []);
+  const [loading, setLoading] = useState(!cachedMembers);
 
   useEffect(() => {
     async function loadMembers() {
@@ -26,7 +37,11 @@ function Home() {
         .neq('role', 'public')
         .not('name', 'is', null)
         .limit(8);
-      if (data) setMembers(data);
+      if (data) {
+        cachedMembers = data;
+        setMembers(data);
+      }
+      setLoading(false);
     }
     loadMembers();
   }, []);
@@ -50,7 +65,12 @@ function Home() {
         <div className="flex items-center gap-3">
           {/* Logo Ω pequeno */}
           <div className="w-10 h-10 bg-ohmega-green/15 rounded-full flex items-center justify-center border border-ohmega-green/30">
-            <span className="text-ohmega-green font-black text-xl leading-none" style={{ fontFamily: 'serif' }}>Ω</span>
+            <span
+              className="text-ohmega-green font-black text-xl leading-none"
+              style={{ fontFamily: 'serif' }}
+            >
+              Ω
+            </span>
           </div>
           <span className="text-xl font-black text-white tracking-widest">OHMEGA</span>
         </div>
@@ -65,9 +85,24 @@ function Home() {
 
       {/* Hero Section */}
       <div className="flex-1 flex flex-col items-center justify-center relative px-6 py-16">
-
         {/* Símbolo Ω gigante — elemento central decorativo */}
-        <div className="relative flex items-center justify-center mb-2" style={{ height: '320px', width: '100%', maxWidth: '900px', margin: '0 auto' }}>
+        <div
+          className="relative flex items-center justify-center mb-2"
+          style={{ height: '320px', width: '100%', maxWidth: '900px', margin: '0 auto' }}
+        >
+          {/* Skeletons enquanto carrega pela primeira vez */}
+          {loading &&
+            members.length === 0 &&
+            FLOAT_POSITIONS.map((pos, i) => (
+              <div
+                key={`skel-${i}`}
+                className="absolute flex flex-col items-center gap-1 animate-pulse"
+                style={{ top: pos.top, left: pos.left, zIndex: 5 }}
+              >
+                <div className="w-14 h-14 rounded-full bg-gray-700/60 border-2 border-gray-600/40" />
+                <div className="w-10 h-2.5 rounded bg-gray-700/60 mt-1" />
+              </div>
+            ))}
 
           {/* Fotos flutuando ao redor */}
           {members.slice(0, 8).map((m, i) => {
@@ -89,7 +124,12 @@ function Home() {
                   style={{ background: 'linear-gradient(135deg, #00FFA3, #059669)' }}
                 >
                   {m.avatar_url ? (
-                    <img src={m.avatar_url} alt={m.name} className="w-full h-full object-cover" />
+                    <img
+                      src={m.avatar_url}
+                      alt={m.name}
+                      loading="lazy"
+                      className="w-full h-full object-cover"
+                    />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-ohmega-dark font-black text-lg">
                       {m.name?.charAt(0).toUpperCase() ?? '?'}
@@ -141,27 +181,37 @@ function Home() {
         </div>
 
         {/* Título com efeito CRT */}
-        <div
-          className="animate-crt-on relative"
-          style={{ animationDelay: '0.3s' }}
-        >
+        <div className="animate-crt-on relative" style={{ animationDelay: '0.3s' }}>
           {/* Scanlines */}
           <div
             className="absolute inset-0 pointer-events-none rounded"
             style={{
-              background: 'repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(0,0,0,0.08) 3px, rgba(0,0,0,0.08) 4px)',
+              background:
+                'repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(0,0,0,0.08) 3px, rgba(0,0,0,0.08) 4px)',
               zIndex: 1,
             }}
           />
-          <h1 className="text-5xl md:text-7xl font-extrabold tracking-tight text-white drop-shadow-sm relative z-0" style={{ textShadow: '0 0 40px rgba(0,255,163,0.15)' }}>
-            Projeto <span className="text-transparent bg-clip-text bg-gradient-to-r from-ohmega-green to-emerald-400">Ohmega</span>
+          <h1
+            className="text-5xl md:text-7xl font-extrabold tracking-tight text-white drop-shadow-sm relative z-0"
+            style={{ textShadow: '0 0 40px rgba(0,255,163,0.15)' }}
+          >
+            Projeto{' '}
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-ohmega-green to-emerald-400">
+              Ohmega
+            </span>
           </h1>
         </div>
 
         {/* Subtítulo */}
-        <p className="text-lg text-gray-400 max-w-xl mx-auto leading-relaxed mt-4 animate-fade-in-up" style={{ animationDelay: '0.5s' }}>
-          Plataforma de controle, organização e gestão inteligente do projeto.<br />
-          <span className="text-ohmega-green font-semibold">Feito na base da fé e da engenharia.</span>
+        <p
+          className="text-lg text-gray-400 max-w-xl mx-auto leading-relaxed mt-4 animate-fade-in-up"
+          style={{ animationDelay: '0.5s' }}
+        >
+          Plataforma de controle, organização e gestão inteligente do projeto.
+          <br />
+          <span className="text-ohmega-green font-semibold">
+            Feito na base da fé e da engenharia.
+          </span>
         </p>
 
         {/* Botão centralizado */}
