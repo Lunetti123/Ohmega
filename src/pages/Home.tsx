@@ -34,10 +34,10 @@ function Home() {
   useEffect(() => {
     function update() {
       const w = window.innerWidth;
-      if (w >= 1024) setRadii({ inner: 195, outer: 280 });
-      else if (w >= 768) setRadii({ inner: 160, outer: 230 });
-      else if (w >= 640) setRadii({ inner: 135, outer: 195 });
-      else setRadii({ inner: 105, outer: 150 });
+      if (w >= 1024) setRadii({ inner: 170, outer: 290 });
+      else if (w >= 768) setRadii({ inner: 140, outer: 240 });
+      else if (w >= 640) setRadii({ inner: 120, outer: 200 });
+      else setRadii({ inner: 90, outer: 160 });
     }
     update();
     window.addEventListener('resize', update);
@@ -75,7 +75,7 @@ function Home() {
   useEffect(() => {
     if (!orbitRef.current || members.length === 0) return;
 
-    const baseSpeed = 0.006;
+    const baseSpeed = 0.002;
 
     function animate() {
       timeRef.current += baseSpeed * speedRef.current;
@@ -98,8 +98,8 @@ function Home() {
         const angle = (idx / total) * Math.PI * 2 + t * dir * ringSpeed;
 
         // Elipse: X mais largo, Y mais curto → aparência de profundidade
-        const x = r * 1.15 * Math.cos(angle);
-        const y = r * 0.38 * Math.sin(angle);
+        const x = r * 1.35 * Math.cos(angle);
+        const y = r * 0.45 * Math.sin(angle);
 
         // "Profundidade": sin(angle) → -1 = atrás, +1 = na frente
         const depth = Math.sin(angle);
@@ -122,7 +122,7 @@ function Home() {
   }, [members, radii]);
 
   const handleOrbitEnter = useCallback(() => {
-    speedRef.current = 0.15;
+    speedRef.current = 0.25;
   }, []);
   const handleOrbitLeave = useCallback(() => {
     speedRef.current = 1;
@@ -180,8 +180,8 @@ function Home() {
                 key={`track-${orbit.ringIdx}`}
                 className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border pointer-events-none"
                 style={{
-                  width: `${r * 2.3}px`,
-                  height: `${r * 0.76}px`,
+                  width: `${r * 2.7}px`,
+                  height: `${r * 0.9}px`,
                   borderColor:
                     orbit.ringIdx === 0 ? 'rgba(0,255,163,0.08)' : 'rgba(0,255,163,0.05)',
                 }}
