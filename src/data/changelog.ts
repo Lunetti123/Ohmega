@@ -11,11 +11,30 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    id: 16,
+    version: '3.3',
+    date: '2026-04-01',
+    title: 'Página Inicial Mais Viva',
+    description:
+      'Arrumamos as fotos na Tela Inicial! Agora mais membros aparecem circulando nossa logo e tem efeitos legais ao passar o mouse por cima (tenta lá!).',
+    type: 'melhoria',
+  },
+  {
+    id: 15,
+    version: '3.3',
+    date: '2026-04-01',
+    title: 'Página "Sobre o Projeto"',
+    description:
+      'Adicionamos uma página novinha para contar quem a gente é, nossa Missão, Visão e Valores (tudo baseado no nosso guia do calouro).',
+    type: 'nova_funcao',
+  },
+  {
     id: 14,
     version: '3.2',
     date: '2026-03-24',
     title: 'Exports CSV corrigidos',
-    description: 'Agora os exports CSV abrem corretamente no Excel com acentos e colunas separadas.',
+    description:
+      'Agora os exports CSV abrem corretamente no Excel com acentos e colunas separadas.',
     type: 'correcao',
   },
   {
@@ -23,7 +42,8 @@ export const changelog: ChangelogEntry[] = [
     version: '3.2',
     date: '2026-03-24',
     title: 'Última atualização no Dashboard',
-    description: 'O painel agora mostra qual a versão mais recente do sistema e quando foi atualizado.',
+    description:
+      'O painel agora mostra qual a versão mais recente do sistema e quando foi atualizado.',
     type: 'nova_funcao',
   },
   {
@@ -31,7 +51,8 @@ export const changelog: ChangelogEntry[] = [
     version: '3.2',
     date: '2026-03-24',
     title: 'Mensagens mais divertidas',
-    description: 'Novas mensagens de erro e loading com trocadilhos elétricos. Deu curto? Agora com mais humor!',
+    description:
+      'Novas mensagens de erro e loading com trocadilhos elétricos. Deu curto? Agora com mais humor!',
     type: 'melhoria',
   },
   {
@@ -39,7 +60,8 @@ export const changelog: ChangelogEntry[] = [
     version: '3.2',
     date: '2026-03-24',
     title: 'Correção Agenda — projetos sem prazo',
-    description: 'Projetos sem data final não aparecem mais como atrasados na agenda. Início já passado agora mostra como concluído.',
+    description:
+      'Projetos sem data final não aparecem mais como atrasados na agenda. Início já passado agora mostra como concluído.',
     type: 'correcao',
   },
   {
@@ -55,7 +77,8 @@ export const changelog: ChangelogEntry[] = [
     version: '3.1',
     date: '2026-03-23',
     title: 'Rascunhos salvos automaticamente',
-    description: 'Formulários de criação salvam o que você digitou. Feche e abra o site: seu rascunho continua lá.',
+    description:
+      'Formulários de criação salvam o que você digitou. Feche e abra o site: seu rascunho continua lá.',
     type: 'nova_funcao',
   },
   {
@@ -79,7 +102,8 @@ export const changelog: ChangelogEntry[] = [
     version: '3.0',
     date: '2026-03-19',
     title: 'Agenda — recorrência e prioridades',
-    description: 'Eventos podem ser recorrentes (semanal, mensal) e agora têm níveis de prioridade.',
+    description:
+      'Eventos podem ser recorrentes (semanal, mensal) e agora têm níveis de prioridade.',
     type: 'nova_funcao',
   },
   {
@@ -95,7 +119,8 @@ export const changelog: ChangelogEntry[] = [
     version: '2.5',
     date: '2026-02-28',
     title: 'Chat em tempo real nos projetos',
-    description: 'Cada projeto tem um chat interno para a equipe discutir andamento e tirar dúvidas.',
+    description:
+      'Cada projeto tem um chat interno para a equipe discutir andamento e tirar dúvidas.',
     type: 'nova_funcao',
   },
   {
@@ -103,7 +128,8 @@ export const changelog: ChangelogEntry[] = [
     version: '2.5',
     date: '2026-02-20',
     title: 'Notificações por email e push',
-    description: 'Ative notificações no seu Perfil para receber alertas de novos comunicados e eventos.',
+    description:
+      'Ative notificações no seu Perfil para receber alertas de novos comunicados e eventos.',
     type: 'nova_funcao',
   },
   {

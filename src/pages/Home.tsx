@@ -10,8 +10,14 @@ const FLOAT_POSITIONS = [
   { top: '25%', left: '92%', delay: '0.3s' },
   { top: '75%', left: '0%', delay: '0.9s' },
   { top: '65%', left: '88%', delay: '1.5s' },
-  { top: '95%', left: '20%', delay: '0.4s' },
-  { top: '90%', left: '75%', delay: '1.1s' },
+  // Evitar a parte inferior central devido ao texto
+  { top: '-10%', left: '40%', delay: '1.8s' },
+  { top: '90%', left: '15%', delay: '0.4s' },
+  { top: '85%', left: '75%', delay: '1.1s' },
+  { top: '15%', left: '30%', delay: '0.8s' },
+  { top: '10%', left: '60%', delay: '1.4s' },
+  { top: '50%', left: '-5%', delay: '2.0s' },
+  { top: '45%', left: '98%', delay: '2.5s' },
 ];
 
 interface HomeMember {
@@ -36,7 +42,7 @@ function Home() {
         .select('id, name, avatar_url, role')
         .neq('role', 'public')
         .not('name', 'is', null)
-        .limit(8);
+        .limit(12);
       if (data) {
         cachedMembers = data;
         setMembers(data);
@@ -105,7 +111,7 @@ function Home() {
             ))}
 
           {/* Fotos flutuando ao redor */}
-          {members.slice(0, 8).map((m, i) => {
+          {members.slice(0, 12).map((m, i) => {
             const pos = FLOAT_POSITIONS[i] ?? FLOAT_POSITIONS[0];
             return (
               <div
@@ -219,16 +225,14 @@ function Home() {
           </span>
         </p>
 
-        {/* Botão centralizado */}
-        <div className="mt-10 animate-fade-in-up" style={{ animationDelay: '0.65s' }}>
-          <a
-            href="https://www.instagram.com/ohmegaufmt/"
-            target="_blank"
-            rel="noopener noreferrer"
+        {/* Botões centralizados */}
+        <div className="mt-10 flex gap-4 animate-fade-in-up" style={{ animationDelay: '0.65s' }}>
+          <button
+            onClick={() => navigate('/sobre')}
             className="inline-flex items-center gap-3 px-10 py-4 bg-transparent border-2 border-ohmega-green/60 text-ohmega-green font-bold rounded-xl hover:border-ohmega-green hover:bg-ohmega-green/10 transition-all duration-300 hover:scale-105 active:scale-95 text-lg"
           >
             Conhecer o Projeto ↗
-          </a>
+          </button>
         </div>
       </div>
 

@@ -8,20 +8,21 @@ import AIFloatingButton from './components/AIFloatingButton';
 import CommandPalette from './components/CommandPalette';
 
 // Páginas carregadas apenas quando acessadas (lazy loading)
-const Home          = lazy(() => import('./pages/Home'));
-const Login         = lazy(() => import('./pages/Login'));
-const Dashboard     = lazy(() => import('./pages/Dashboard'));
-const Profile       = lazy(() => import('./pages/Profile'));
-const Agenda        = lazy(() => import('./pages/Agenda'));
-const Auditoria     = lazy(() => import('./pages/Auditoria'));
-const Comunicados   = lazy(() => import('./pages/Comunicados'));
-const Membros       = lazy(() => import('./pages/Membros'));
-const Almoxarifado  = lazy(() => import('./pages/Almoxarifado'));
-const Projetos      = lazy(() => import('./pages/Projetos'));
+const Home = lazy(() => import('./pages/Home'));
+const About = lazy(() => import('./pages/About'));
+const Login = lazy(() => import('./pages/Login'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Profile = lazy(() => import('./pages/Profile'));
+const Agenda = lazy(() => import('./pages/Agenda'));
+const Auditoria = lazy(() => import('./pages/Auditoria'));
+const Comunicados = lazy(() => import('./pages/Comunicados'));
+const Membros = lazy(() => import('./pages/Membros'));
+const Almoxarifado = lazy(() => import('./pages/Almoxarifado'));
+const Projetos = lazy(() => import('./pages/Projetos'));
 const ProjetoDetalhe = lazy(() => import('./pages/ProjetoDetalhe'));
-const Stats         = lazy(() => import('./pages/Stats'));
-const Atualizacoes  = lazy(() => import('./pages/Atualizacoes'));
-const NotFound      = lazy(() => import('./pages/NotFound'));
+const Stats = lazy(() => import('./pages/Stats'));
+const Atualizacoes = lazy(() => import('./pages/Atualizacoes'));
+const NotFound = lazy(() => import('./pages/NotFound'));
 
 function PageLoader() {
   return (
@@ -36,7 +37,9 @@ function App() {
 
   // Sincroniza o email do auth com a tabela users (necessário para notificações por email)
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
       if (session?.user?.email) {
         supabase.from('users').update({ email: session.user.email }).eq('id', session.user.id);
       }
@@ -62,20 +65,21 @@ function App() {
         <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
         <Suspense fallback={<PageLoader />}>
           <Routes>
-            <Route path="/"                    element={<Home />} />
-            <Route path="/login"               element={<Login />} />
-            <Route path="/dashboard"           element={<Dashboard />} />
-            <Route path="/profile"             element={<Profile />} />
-            <Route path="/agenda"              element={<Agenda />} />
-            <Route path="/auditoria"           element={<Auditoria />} />
-            <Route path="/comunicados"         element={<Comunicados />} />
-            <Route path="/membros"             element={<Membros />} />
-            <Route path="/almoxarifado"        element={<Almoxarifado />} />
-            <Route path="/projetos"            element={<Projetos />} />
-            <Route path="/projetos/:id"        element={<ProjetoDetalhe />} />
-            <Route path="/stats"               element={<Stats />} />
-            <Route path="/atualizacoes"        element={<Atualizacoes />} />
-            <Route path="*"                    element={<NotFound />} />
+            <Route path="/" element={<Home />} />
+            <Route path="/sobre" element={<About />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/profile" element={<Profile />} />
+            <Route path="/agenda" element={<Agenda />} />
+            <Route path="/auditoria" element={<Auditoria />} />
+            <Route path="/comunicados" element={<Comunicados />} />
+            <Route path="/membros" element={<Membros />} />
+            <Route path="/almoxarifado" element={<Almoxarifado />} />
+            <Route path="/projetos" element={<Projetos />} />
+            <Route path="/projetos/:id" element={<ProjetoDetalhe />} />
+            <Route path="/stats" element={<Stats />} />
+            <Route path="/atualizacoes" element={<Atualizacoes />} />
+            <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>
         <AIAssistantPanel />
