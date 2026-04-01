@@ -4,14 +4,14 @@ import { supabase } from '../lib/supabase';
 
 // Posições predefinidas ao redor do símbolo Ω (em porcentagem relativa ao container)
 const FLOAT_POSITIONS = [
-  { top: '8%', left: '10%', delay: '0s' },
-  { top: '8%', left: '78%', delay: '0.6s' },
-  { top: '32%', left: '2%', delay: '1.2s' },
-  { top: '32%', left: '88%', delay: '0.3s' },
-  { top: '60%', left: '5%', delay: '0.9s' },
-  { top: '60%', left: '84%', delay: '1.5s' },
-  { top: '80%', left: '18%', delay: '0.4s' },
-  { top: '80%', left: '72%', delay: '1.1s' },
+  { top: '0%', left: '8%', delay: '0s' },
+  { top: '-5%', left: '78%', delay: '0.6s' },
+  { top: '30%', left: '-2%', delay: '1.2s' },
+  { top: '25%', left: '92%', delay: '0.3s' },
+  { top: '75%', left: '0%', delay: '0.9s' },
+  { top: '65%', left: '88%', delay: '1.5s' },
+  { top: '95%', left: '20%', delay: '0.4s' },
+  { top: '90%', left: '75%', delay: '1.1s' },
 ];
 
 interface HomeMember {
@@ -87,8 +87,8 @@ function Home() {
       <div className="flex-1 flex flex-col items-center justify-center relative px-6 py-16">
         {/* Símbolo Ω gigante — elemento central decorativo */}
         <div
-          className="relative flex items-center justify-center mb-2"
-          style={{ height: '320px', width: '100%', maxWidth: '900px', margin: '0 auto' }}
+          className="relative flex items-center justify-center mb-8 w-full max-w-[340px] md:max-w-[700px] lg:max-w-[900px] h-[260px] md:h-[400px]"
+          style={{ margin: '0 auto' }}
         >
           {/* Skeletons enquanto carrega pela primeira vez */}
           {loading &&
@@ -110,7 +110,7 @@ function Home() {
             return (
               <div
                 key={m.id}
-                className="absolute flex flex-col items-center gap-1 animate-float"
+                className="absolute flex flex-col items-center gap-1 animate-float group cursor-pointer transition-transform duration-300 hover:scale-150 hover:z-[60] [animation-play-state:running] hover:[animation-play-state:paused]"
                 style={{
                   top: pos.top,
                   left: pos.left,
@@ -120,7 +120,7 @@ function Home() {
                 }}
               >
                 <div
-                  className="w-14 h-14 rounded-full overflow-hidden border-2 border-ohmega-green shadow-[0_0_12px_rgba(0,255,163,0.4)]"
+                  className="w-12 h-12 md:w-16 md:h-16 rounded-full overflow-hidden border-2 border-ohmega-green shadow-[0_0_12px_rgba(0,255,163,0.4)] transition-all duration-300 group-hover:shadow-[0_0_20px_rgba(0,255,163,0.8)] group-hover:border-white"
                   style={{ background: 'linear-gradient(135deg, #00FFA3, #059669)' }}
                 >
                   {m.avatar_url ? (
@@ -136,9 +136,14 @@ function Home() {
                     </div>
                   )}
                 </div>
-                <span className="text-[10px] text-ohmega-green font-bold bg-black/40 px-1.5 py-0.5 rounded backdrop-blur-sm whitespace-nowrap max-w-[72px] truncate">
+                <span className="text-[10px] md:text-xs text-ohmega-green font-bold bg-black/40 px-2 py-0.5 rounded backdrop-blur-sm whitespace-nowrap max-w-[80px] md:max-w-[100px] truncate transition-colors duration-300 group-hover:bg-black/80 group-hover:text-white">
                   {m.name?.split(' ')[0]}
                 </span>
+
+                {/* Tooltip extra no hover */}
+                <div className="absolute top-full mt-1 opacity-0 group-hover:opacity-100 transition-opacity duration-300 bg-ohmega-dark border border-ohmega-green text-white text-[10px] px-2 py-1 rounded whitespace-nowrap shadow-lg pointer-events-none z-50">
+                  {m.role || 'Membro do Projeto'}
+                </div>
               </div>
             );
           })}
@@ -147,8 +152,8 @@ function Home() {
           <svg
             viewBox="0 0 200 160"
             xmlns="http://www.w3.org/2000/svg"
-            className="animate-omega-glow select-none"
-            style={{ width: '320px', height: '256px', position: 'relative', zIndex: 2 }}
+            className="animate-omega-glow select-none w-[200px] h-[160px] md:w-[280px] md:h-[224px] lg:w-[360px] lg:h-[288px]"
+            style={{ position: 'relative', zIndex: 2 }}
             aria-hidden="true"
           >
             <text
