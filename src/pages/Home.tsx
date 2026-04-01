@@ -97,9 +97,9 @@ function Home() {
 
         const angle = (idx / total) * Math.PI * 2 + t * dir * ringSpeed;
 
-        // Elipse: X mais largo, Y mais curto → aparência de profundidade
-        const x = r * 1.35 * Math.cos(angle);
-        const y = r * 0.45 * Math.sin(angle);
+        // Elipse mais espaçosa: multiplicadores X e Y aumentados para afastar do logo
+        const x = r * 1.6 * Math.cos(angle);
+        const y = r * 0.7 * Math.sin(angle);
 
         // "Profundidade": sin(angle) → -1 = atrás, +1 = na frente
         const depth = Math.sin(angle);
@@ -168,27 +168,10 @@ function Home() {
         {/* Container da Órbita */}
         <div
           ref={orbitRef}
-          className="relative w-[280px] h-[200px] sm:w-[380px] sm:h-[260px] md:w-[520px] md:h-[340px] lg:w-[640px] lg:h-[400px] mb-6 md:mb-8"
+          className="relative w-[320px] h-[240px] sm:w-[460px] sm:h-[320px] md:w-[640px] md:h-[460px] lg:w-[860px] lg:h-[600px] mb-6 md:mb-8"
           onMouseEnter={handleOrbitEnter}
           onMouseLeave={handleOrbitLeave}
         >
-          {/* Trilhas de órbita (elipses decorativas) */}
-          {orbits.map(orbit => {
-            const r = orbit.ringIdx === 0 ? radii.inner : radii.outer;
-            return (
-              <div
-                key={`track-${orbit.ringIdx}`}
-                className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border pointer-events-none"
-                style={{
-                  width: `${r * 2.7}px`,
-                  height: `${r * 0.9}px`,
-                  borderColor:
-                    orbit.ringIdx === 0 ? 'rgba(0,255,163,0.08)' : 'rgba(0,255,163,0.05)',
-                }}
-              />
-            );
-          })}
-
           {/* Brilho central */}
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none z-[1]">
             <div className="w-28 h-28 md:w-44 md:h-44 rounded-full bg-ohmega-green/8 blur-3xl" />
