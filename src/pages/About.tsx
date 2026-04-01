@@ -118,7 +118,6 @@ function About() {
                 <li>Trabalho em Equipe</li>
                 <li>Dedicação e Fé</li>
                 <li>Inovação Tecnológica</li>
-                <li>Protagonismo Estudantil</li>
               </ul>
             </div>
           </div>

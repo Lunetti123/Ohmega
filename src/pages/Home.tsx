@@ -2,23 +2,48 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 
-// Posições predefinidas ao redor do símbolo Ω (em porcentagem relativa ao container)
-const FLOAT_POSITIONS = [
-  { top: '0%', left: '8%', delay: '0s' },
-  { top: '-5%', left: '78%', delay: '0.6s' },
-  { top: '30%', left: '-2%', delay: '1.2s' },
-  { top: '25%', left: '92%', delay: '0.3s' },
-  { top: '75%', left: '0%', delay: '0.9s' },
-  { top: '65%', left: '88%', delay: '1.5s' },
-  // Evitar a parte inferior central devido ao texto
-  { top: '-10%', left: '40%', delay: '1.8s' },
-  { top: '90%', left: '15%', delay: '0.4s' },
-  { top: '85%', left: '75%', delay: '1.1s' },
-  { top: '15%', left: '30%', delay: '0.8s' },
-  { top: '10%', left: '60%', delay: '1.4s' },
-  { top: '50%', left: '-5%', delay: '2.0s' },
-  { top: '45%', left: '98%', delay: '2.5s' },
-];
+// Lógica para gerar órbitas dinâmicas ao redor da logo, evitando sobrepor o texto inferior.
+function getOrbitPosition(index: number, total: number) {
+  // Dividir membros em 2 órbitas (Interna e Externa) caso tenham mais que 6 pessoas.
+  const innerCount = total > 6 ? Math.min(6, Math.floor(total * 0.4)) : total;
+  const outerCount = total - innerCount;
+
+  const isInner = index < innerCount;
+  const countInOrbit = isInner ? innerCount : outerCount;
+  const indexInOrbit = isInner ? index : index - innerCount;
+
+  // Defasar os itens da órbita externa para encaixarem entre os da interna
+  const angleOffset = isInner ? 0 : Math.PI / countInOrbit;
+
+  // Começamos o círculo levemente girado.
+  const startAngle = Math.PI * 0.9;
+  const angle = startAngle + (indexInOrbit / countInOrbit) * (Math.PI * 2) + angleOffset;
+
+  // Raios horizontais e verticais em % (a externa se expande mais)
+  const radiusX = isInner ? 26 : 46;
+  const radiusY = isInner ? 28 : 46;
+
+  // Centro da órbita (Eixo Y deslocado pra cima = 40% pra não bater no texto embaixo)
+  const left = 50 + radiusX * Math.cos(angle);
+  const top = 38 + radiusY * Math.sin(angle);
+
+  const delay = (index % 5) * 0.35 + (isInner ? 0 : 0.2);
+
+  return {
+    top: `${top}%`,
+    left: `${left}%`,
+    delay: `${delay}s`,
+  };
+}
+
+// Dicionário de cargos em português
+const ROLE_TRANSLATIONS: Record<string, string> = {
+  admin: 'Administrador(a)',
+  developer: 'Desenvolvedor(a)',
+  member: 'Membro',
+  marketing: 'Marketing',
+  diretor: 'Diretor(a)',
+};
 
 interface HomeMember {
   id: string;
@@ -41,8 +66,7 @@ function Home() {
         .from('users')
         .select('id, name, avatar_url, role')
         .neq('role', 'public')
-        .not('name', 'is', null)
-        .limit(12);
+        .not('name', 'is', null);
       if (data) {
         cachedMembers = data;
         setMembers(data);
@@ -99,34 +123,40 @@ function Home() {
           {/* Skeletons enquanto carrega pela primeira vez */}
           {loading &&
             members.length === 0 &&
-            FLOAT_POSITIONS.map((pos, i) => (
-              <div
-                key={`skel-${i}`}
-                className="absolute flex flex-col items-center gap-1 animate-pulse"
-                style={{ top: pos.top, left: pos.left, zIndex: 5 }}
-              >
-                <div className="w-14 h-14 rounded-full bg-gray-700/60 border-2 border-gray-600/40" />
-                <div className="w-10 h-2.5 rounded bg-gray-700/60 mt-1" />
-              </div>
-            ))}
+            [0, 1, 2, 3, 4, 5, 6, 7].map((_, i) => {
+              const pos = getOrbitPosition(i, 8);
+              return (
+                <div
+                  key={`skel-${i}`}
+                  className="absolute flex flex-col items-center gap-1 animate-pulse -translate-x-1/2 -translate-y-1/2"
+                  style={{ top: pos.top, left: pos.left, zIndex: 5 }}
+                >
+                  <div className="w-12 h-12 md:w-16 md:h-16 rounded-full bg-gray-700/60 border-2 border-gray-600/40" />
+                  <div className="w-10 h-2.5 rounded bg-gray-700/60 mt-1" />
+                </div>
+              );
+            })}
 
           {/* Fotos flutuando ao redor */}
-          {members.slice(0, 12).map((m, i) => {
-            const pos = FLOAT_POSITIONS[i] ?? FLOAT_POSITIONS[0];
+          {members.map((m, i) => {
+            const pos = getOrbitPosition(i, members.length);
+            const roleBR =
+              ROLE_TRANSLATIONS[m.role?.toLowerCase()] || m.role || 'Membro do Projeto';
+
             return (
               <div
                 key={m.id}
-                className="absolute flex flex-col items-center gap-1 animate-float group cursor-pointer transition-transform duration-300 hover:scale-150 hover:z-[60] [animation-play-state:running] hover:[animation-play-state:paused]"
+                className="absolute flex flex-col items-center gap-1 animate-float group cursor-pointer transition-transform duration-300 hover:scale-125 hover:z-[60] [animation-play-state:running] hover:[animation-play-state:paused] -translate-x-1/2 -translate-y-1/2"
                 style={{
                   top: pos.top,
                   left: pos.left,
                   animationDelay: pos.delay,
-                  animationDuration: `${3.5 + i * 0.3}s`,
+                  animationDuration: `${3.5 + (i % 3) * 0.3}s`,
                   zIndex: 5,
                 }}
               >
                 <div
-                  className="w-12 h-12 md:w-16 md:h-16 rounded-full overflow-hidden border-2 border-ohmega-green shadow-[0_0_12px_rgba(0,255,163,0.4)] transition-all duration-300 group-hover:shadow-[0_0_20px_rgba(0,255,163,0.8)] group-hover:border-white"
+                  className="w-12 h-12 sm:w-14 sm:h-14 md:w-16 md:h-16 rounded-full overflow-hidden border-2 border-ohmega-green shadow-[0_0_12px_rgba(0,255,163,0.4)] transition-all duration-300 group-hover:shadow-[0_0_20px_rgba(0,255,163,0.8)] group-hover:border-white"
                   style={{ background: 'linear-gradient(135deg, #00FFA3, #059669)' }}
                 >
                   {m.avatar_url ? (
@@ -142,13 +172,13 @@ function Home() {
                     </div>
                   )}
                 </div>
-                <span className="text-[10px] md:text-xs text-ohmega-green font-bold bg-black/40 px-2 py-0.5 rounded backdrop-blur-sm whitespace-nowrap max-w-[80px] md:max-w-[100px] truncate transition-colors duration-300 group-hover:bg-black/80 group-hover:text-white">
+                <span className="text-[9px] sm:text-[10px] md:text-xs text-ohmega-green font-bold bg-black/60 px-2 py-0.5 rounded backdrop-blur-sm whitespace-nowrap max-w-[80px] md:max-w-[100px] truncate transition-colors duration-300 group-hover:bg-black group-hover:text-white border border-transparent group-hover:border-ohmega-green/40">
                   {m.name?.split(' ')[0]}
                 </span>
 
                 {/* Tooltip extra no hover */}
-                <div className="absolute top-full mt-1 opacity-0 group-hover:opacity-100 transition-opacity duration-300 bg-ohmega-dark border border-ohmega-green text-white text-[10px] px-2 py-1 rounded whitespace-nowrap shadow-lg pointer-events-none z-50">
-                  {m.role || 'Membro do Projeto'}
+                <div className="absolute top-full opacity-0 pointer-events-none group-hover:opacity-100 transition-all duration-300 transform translate-y-2 group-hover:translate-y-1 bg-ohmega-dark border border-ohmega-green text-white text-[10px] px-2 py-1 rounded whitespace-nowrap shadow-[0_4px_15px_rgba(0,0,0,0.8)] z-50">
+                  {roleBR}
                 </div>
               </div>
             );
