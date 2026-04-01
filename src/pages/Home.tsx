@@ -75,7 +75,7 @@ function Home() {
   useEffect(() => {
     if (!orbitRef.current || members.length === 0) return;
 
-    const baseSpeed = 0.002;
+    const baseSpeed = 0.0006;
 
     function animate() {
       timeRef.current += baseSpeed * speedRef.current;
