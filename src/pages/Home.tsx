@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useRef, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 
@@ -24,16 +24,20 @@ function Home() {
   const navigate = useNavigate();
   const [members, setMembers] = useState<HomeMember[]>(cachedMembers ?? []);
   const [loading, setLoading] = useState(!cachedMembers);
+  const orbitRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<number>(0);
+  const timeRef = useRef(0);
+  const speedRef = useRef(1); // 1 = normal, 0.1 = hover slow
 
   // Raios responsivos
   const [radii, setRadii] = useState({ inner: 120, outer: 175 });
   useEffect(() => {
     function update() {
       const w = window.innerWidth;
-      if (w >= 1024) setRadii({ inner: 210, outer: 290 });
-      else if (w >= 768) setRadii({ inner: 170, outer: 240 });
-      else if (w >= 640) setRadii({ inner: 140, outer: 200 });
-      else setRadii({ inner: 110, outer: 160 });
+      if (w >= 1024) setRadii({ inner: 195, outer: 280 });
+      else if (w >= 768) setRadii({ inner: 160, outer: 230 });
+      else if (w >= 640) setRadii({ inner: 135, outer: 195 });
+      else setRadii({ inner: 105, outer: 150 });
     }
     update();
     window.addEventListener('resize', update);
@@ -56,54 +60,79 @@ function Home() {
     loadMembers();
   }, []);
 
-  // Dividir membros em 1 ou 2 anéis
+  // Dividir membros em anéis
   const orbits = useMemo(() => {
     if (members.length === 0) return [];
-    if (members.length <= 7) return [{ members, radius: radii.inner }];
+    if (members.length <= 7) return [{ members, ringIdx: 0 }];
     const mid = Math.ceil(members.length * 0.45);
     return [
-      { members: members.slice(0, mid), radius: radii.inner },
-      { members: members.slice(mid), radius: radii.outer },
+      { members: members.slice(0, mid), ringIdx: 0 },
+      { members: members.slice(mid), ringIdx: 1 },
     ];
+  }, [members]);
+
+  // Animação via requestAnimationFrame — sem re-renders do React
+  useEffect(() => {
+    if (!orbitRef.current || members.length === 0) return;
+
+    const baseSpeed = 0.006;
+
+    function animate() {
+      timeRef.current += baseSpeed * speedRef.current;
+      const t = timeRef.current;
+      const container = orbitRef.current;
+      if (!container) return;
+
+      const items = container.querySelectorAll<HTMLElement>('[data-orbit-item]');
+      items.forEach(el => {
+        const ring = parseInt(el.dataset.ring || '0');
+        const idx = parseInt(el.dataset.idx || '0');
+        const total = parseInt(el.dataset.total || '1');
+        const r = ring === 0 ? radii.inner : radii.outer;
+
+        // Direção: anel 0 horário, anel 1 anti-horário
+        const dir = ring === 0 ? 1 : -1;
+        // Velocidade: anel externo mais lento
+        const ringSpeed = ring === 0 ? 1 : 0.65;
+
+        const angle = (idx / total) * Math.PI * 2 + t * dir * ringSpeed;
+
+        // Elipse: X mais largo, Y mais curto → aparência de profundidade
+        const x = r * 1.15 * Math.cos(angle);
+        const y = r * 0.38 * Math.sin(angle);
+
+        // "Profundidade": sin(angle) → -1 = atrás, +1 = na frente
+        const depth = Math.sin(angle);
+        const normalizedDepth = (depth + 1) / 2; // 0–1
+
+        const scale = 0.55 + 0.5 * normalizedDepth;
+        const zIdx = Math.round(normalizedDepth * 100) + ring * 5;
+        const opacity = 0.3 + 0.7 * normalizedDepth;
+
+        el.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+        el.style.zIndex = `${zIdx}`;
+        el.style.opacity = `${opacity}`;
+      });
+
+      frameRef.current = requestAnimationFrame(animate);
+    }
+
+    frameRef.current = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(frameRef.current);
   }, [members, radii]);
 
-  // Configurações por anel
-  const ringConfigs = [
-    { duration: 40, direction: 'normal' as const, tilt: 72 },
-    { duration: 55, direction: 'reverse' as const, tilt: 72 },
-  ];
+  const handleOrbitEnter = useCallback(() => {
+    speedRef.current = 0.15;
+  }, []);
+  const handleOrbitLeave = useCallback(() => {
+    speedRef.current = 1;
+  }, []);
 
   return (
     <div
       className="min-h-screen flex flex-col text-center relative overflow-hidden"
       style={{ background: '#121212' }}
     >
-      {/* Keyframes para a órbita 3D */}
-      <style>{`
-        @keyframes orbit-spin-0 {
-          from { transform: rotateX(${ringConfigs[0].tilt}deg) rotateZ(0deg); }
-          to   { transform: rotateX(${ringConfigs[0].tilt}deg) rotateZ(360deg); }
-        }
-        @keyframes orbit-counter-0 {
-          from { transform: rotateZ(0deg) rotateX(-${ringConfigs[0].tilt}deg); }
-          to   { transform: rotateZ(-360deg) rotateX(-${ringConfigs[0].tilt}deg); }
-        }
-        @keyframes orbit-spin-1 {
-          from { transform: rotateX(${ringConfigs[1].tilt}deg) rotateZ(0deg); }
-          to   { transform: rotateX(${ringConfigs[1].tilt}deg) rotateZ(360deg); }
-        }
-        @keyframes orbit-counter-1 {
-          from { transform: rotateZ(0deg) rotateX(-${ringConfigs[1].tilt}deg); }
-          to   { transform: rotateZ(-360deg) rotateX(-${ringConfigs[1].tilt}deg); }
-        }
-        .orbit-scene:hover .orbit-track {
-          animation-duration: 120s !important;
-        }
-        .orbit-scene:hover .orbit-item-content {
-          animation-duration: 120s !important;
-        }
-      `}</style>
-
       {/* Fundo: padrão sutil de circuito */}
       <div
         className="absolute inset-0 pointer-events-none"
@@ -135,163 +164,137 @@ function Home() {
       </header>
 
       {/* Hero Section */}
-      <div className="flex-1 flex flex-col items-center justify-center relative px-4 sm:px-6 py-8 md:py-12">
-        {/* Cena 3D da Órbita */}
+      <div className="flex-1 flex flex-col items-center justify-center relative px-4 sm:px-6 py-6 md:py-10">
+        {/* Container da Órbita */}
         <div
-          className="orbit-scene relative w-[280px] h-[280px] sm:w-[340px] sm:h-[340px] md:w-[460px] md:h-[460px] lg:w-[560px] lg:h-[560px] mb-6 md:mb-10"
-          style={{ perspective: '900px', perspectiveOrigin: 'center 40%' }}
+          ref={orbitRef}
+          className="relative w-[280px] h-[200px] sm:w-[380px] sm:h-[260px] md:w-[520px] md:h-[340px] lg:w-[640px] lg:h-[400px] mb-6 md:mb-8"
+          onMouseEnter={handleOrbitEnter}
+          onMouseLeave={handleOrbitLeave}
         >
-          {/* Ω centralizado — fica fixo, não orbita */}
-          <div className="absolute inset-0 flex items-center justify-center z-[10] pointer-events-none">
-            <svg
-              viewBox="0 0 200 160"
-              xmlns="http://www.w3.org/2000/svg"
-              className="animate-omega-glow select-none w-[100px] h-[80px] sm:w-[130px] sm:h-[104px] md:w-[180px] md:h-[144px] lg:w-[220px] lg:h-[176px]"
-              aria-hidden="true"
-            >
-              <text
-                x="100"
-                y="145"
-                textAnchor="middle"
-                fontSize="200"
-                fontFamily="Georgia, 'Times New Roman', serif"
-                fontWeight="bold"
-                fill="none"
-                stroke="#00FFA3"
-                strokeWidth="3"
-                opacity="0.15"
-              >
-                Ω
-              </text>
-              <text
-                x="100"
-                y="145"
-                textAnchor="middle"
-                fontSize="200"
-                fontFamily="Georgia, 'Times New Roman', serif"
-                fontWeight="bold"
-                fill="#00FFA3"
-                opacity="0.9"
-              >
-                Ω
-              </text>
-            </svg>
-          </div>
+          {/* Trilhas de órbita (elipses decorativas) */}
+          {orbits.map(orbit => {
+            const r = orbit.ringIdx === 0 ? radii.inner : radii.outer;
+            return (
+              <div
+                key={`track-${orbit.ringIdx}`}
+                className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border pointer-events-none"
+                style={{
+                  width: `${r * 2.3}px`,
+                  height: `${r * 0.76}px`,
+                  borderColor:
+                    orbit.ringIdx === 0 ? 'rgba(0,255,163,0.08)' : 'rgba(0,255,163,0.05)',
+                }}
+              />
+            );
+          })}
 
           {/* Brilho central */}
-          <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-[1]">
-            <div className="w-24 h-24 md:w-40 md:h-40 rounded-full bg-ohmega-green/10 blur-3xl" />
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none z-[1]">
+            <div className="w-28 h-28 md:w-44 md:h-44 rounded-full bg-ohmega-green/8 blur-3xl" />
+          </div>
+
+          {/* Ω centralizado — com sutil animação 3D */}
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[50] pointer-events-none">
+            <div className="animate-omega-glow">
+              <svg
+                viewBox="0 0 200 160"
+                xmlns="http://www.w3.org/2000/svg"
+                className="select-none w-[90px] h-[72px] sm:w-[120px] sm:h-[96px] md:w-[160px] md:h-[128px] lg:w-[200px] lg:h-[160px] drop-shadow-[0_0_40px_rgba(0,255,163,0.4)]"
+                aria-hidden="true"
+              >
+                <text
+                  x="100"
+                  y="145"
+                  textAnchor="middle"
+                  fontSize="200"
+                  fontFamily="Georgia, 'Times New Roman', serif"
+                  fontWeight="bold"
+                  fill="none"
+                  stroke="#00FFA3"
+                  strokeWidth="4"
+                  opacity="0.2"
+                >
+                  Ω
+                </text>
+                <text
+                  x="100"
+                  y="145"
+                  textAnchor="middle"
+                  fontSize="200"
+                  fontFamily="Georgia, 'Times New Roman', serif"
+                  fontWeight="bold"
+                  fill="#00FFA3"
+                  opacity="0.95"
+                >
+                  Ω
+                </text>
+              </svg>
+            </div>
           </div>
 
           {/* Skeletons enquanto carrega */}
-          {loading && members.length === 0 && (
-            <div
-              className="absolute inset-0 orbit-track"
-              style={{
-                transformStyle: 'preserve-3d',
-                animation: `orbit-spin-0 ${ringConfigs[0].duration}s linear infinite`,
-              }}
-            >
-              {Array.from({ length: 6 }).map((_, i) => {
-                const angle = (i / 6) * 360;
-                return (
-                  <div
-                    key={`skel-${i}`}
-                    className="absolute top-1/2 left-1/2"
-                    style={{
-                      transformStyle: 'preserve-3d',
-                      transform: `rotateZ(${angle}deg) translateY(-${radii.inner}px)`,
-                    }}
-                  >
-                    <div style={{ transform: `rotateZ(-${angle}deg)` }}>
-                      <div
-                        className="orbit-item-content"
-                        style={{
-                          animation: `orbit-counter-0 ${ringConfigs[0].duration}s linear infinite`,
-                        }}
-                      >
-                        <div className="animate-pulse -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-0.5">
-                          <div className="w-10 h-10 md:w-12 md:h-12 rounded-full bg-gray-700/60 border-2 border-gray-600/40" />
-                          <div className="w-8 h-2 rounded bg-gray-700/60" />
+          {loading &&
+            members.length === 0 &&
+            Array.from({ length: 6 }).map((_, i) => (
+              <div
+                key={`skel-${i}`}
+                data-orbit-item
+                data-ring="0"
+                data-idx={i}
+                data-total="6"
+                className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-0.5 animate-pulse"
+              >
+                <div className="w-10 h-10 sm:w-12 sm:h-12 md:w-14 md:h-14 rounded-full bg-gray-700/60 border-2 border-gray-600/40" />
+                <div className="w-8 h-2 rounded bg-gray-700/40" />
+              </div>
+            ))}
+
+          {/* Membros orbitando */}
+          {orbits.map(orbit =>
+            orbit.members.map((m, i) => {
+              const roleBR =
+                ROLE_TRANSLATIONS[m.role?.toLowerCase()] || m.role || 'Membro do Projeto';
+              return (
+                <div
+                  key={m.id}
+                  data-orbit-item
+                  data-ring={orbit.ringIdx}
+                  data-idx={i}
+                  data-total={orbit.members.length}
+                  className="absolute top-1/2 left-1/2 will-change-transform"
+                  style={{ transform: 'translate(0, 0) scale(0.6)' }}
+                >
+                  <div className="group -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-0.5 cursor-pointer transition-all duration-200 hover:!scale-[1.3]">
+                    <div
+                      className="w-10 h-10 sm:w-12 sm:h-12 md:w-14 md:h-14 rounded-full overflow-hidden border-2 border-ohmega-green shadow-[0_0_10px_rgba(0,255,163,0.3)] transition-all duration-200 group-hover:shadow-[0_0_25px_rgba(0,255,163,0.9)] group-hover:border-white"
+                      style={{ background: 'linear-gradient(135deg, #00FFA3, #059669)' }}
+                    >
+                      {m.avatar_url ? (
+                        <img
+                          src={m.avatar_url}
+                          alt={m.name ?? undefined}
+                          loading="lazy"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-ohmega-dark font-black text-sm md:text-base">
+                          {m.name?.charAt(0).toUpperCase() ?? '?'}
                         </div>
-                      </div>
+                      )}
+                    </div>
+                    <span className="text-[8px] sm:text-[9px] md:text-[11px] text-ohmega-green font-bold bg-black/70 px-1.5 py-0.5 rounded backdrop-blur-sm whitespace-nowrap max-w-[70px] md:max-w-[90px] truncate">
+                      {m.name?.split(' ')[0]}
+                    </span>
+                    {/* Tooltip no hover */}
+                    <div className="absolute top-full mt-0.5 opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity duration-200 bg-gray-900 border border-ohmega-green/50 text-white text-[10px] px-2 py-1 rounded whitespace-nowrap shadow-lg z-[200]">
+                      {roleBR}
                     </div>
                   </div>
-                );
-              })}
-            </div>
+                </div>
+              );
+            }),
           )}
-
-          {/* Anéis de Órbita */}
-          {orbits.map((orbit, ringIdx) => {
-            const config = ringConfigs[ringIdx] || ringConfigs[0];
-            return (
-              <div
-                key={`ring-${ringIdx}`}
-                className="absolute inset-0 orbit-track"
-                style={{
-                  transformStyle: 'preserve-3d',
-                  animation: `orbit-spin-${ringIdx} ${config.duration}s linear infinite ${config.direction}`,
-                }}
-              >
-                {orbit.members.map((m, i) => {
-                  const angle = (i / orbit.members.length) * 360;
-                  const roleBR =
-                    ROLE_TRANSLATIONS[m.role?.toLowerCase()] || m.role || 'Membro do Projeto';
-
-                  return (
-                    <div
-                      key={m.id}
-                      className="absolute top-1/2 left-1/2"
-                      style={{
-                        transformStyle: 'preserve-3d',
-                        transform: `rotateZ(${angle}deg) translateY(-${orbit.radius}px)`,
-                      }}
-                    >
-                      {/* Desfaz o ângulo estático da posição */}
-                      <div style={{ transform: `rotateZ(-${angle}deg)` }}>
-                        {/* Desfaz o giro contínuo + a inclinação */}
-                        <div
-                          className="orbit-item-content"
-                          style={{
-                            animation: `orbit-counter-${ringIdx} ${config.duration}s linear infinite ${config.direction === 'reverse' ? 'normal' : 'reverse'}`,
-                          }}
-                        >
-                          {/* Avatar */}
-                          <div className="group -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-0.5 cursor-pointer transition-transform duration-300 hover:scale-[1.4] hover:z-[60]">
-                            <div
-                              className="w-10 h-10 sm:w-12 sm:h-12 md:w-14 md:h-14 rounded-full overflow-hidden border-2 border-ohmega-green shadow-[0_0_12px_rgba(0,255,163,0.35)] transition-all duration-300 group-hover:shadow-[0_0_24px_rgba(0,255,163,0.9)] group-hover:border-white"
-                              style={{ background: 'linear-gradient(135deg, #00FFA3, #059669)' }}
-                            >
-                              {m.avatar_url ? (
-                                <img
-                                  src={m.avatar_url}
-                                  alt={m.name ?? undefined}
-                                  loading="lazy"
-                                  className="w-full h-full object-cover"
-                                />
-                              ) : (
-                                <div className="w-full h-full flex items-center justify-center text-ohmega-dark font-black text-sm md:text-base">
-                                  {m.name?.charAt(0).toUpperCase() ?? '?'}
-                                </div>
-                              )}
-                            </div>
-                            <span className="text-[8px] sm:text-[9px] md:text-[11px] text-ohmega-green font-bold bg-black/70 px-1.5 py-0.5 rounded backdrop-blur-sm whitespace-nowrap max-w-[70px] md:max-w-[90px] truncate transition-colors duration-300 group-hover:bg-black group-hover:text-white border border-transparent group-hover:border-ohmega-green/40">
-                              {m.name?.split(' ')[0]}
-                            </span>
-                            {/* Tooltip */}
-                            <div className="absolute top-full mt-0.5 opacity-0 pointer-events-none group-hover:opacity-100 transition-all duration-200 bg-gray-900/95 border border-ohmega-green/50 text-white text-[10px] px-2 py-1 rounded whitespace-nowrap shadow-[0_4px_20px_rgba(0,0,0,0.9)] z-50">
-                              {roleBR}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            );
-          })}
         </div>
 
         {/* Título com efeito CRT */}
