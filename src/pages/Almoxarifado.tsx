@@ -261,14 +261,12 @@ export default function Almoxarifado() {
               </button>
               {canManage && (
                 <>
-                  <button onClick={() => setShowImportModal(true)} aria-label="Importar via IA"
-                    className="flex items-center gap-2 bg-purple-500/10 border border-purple-500/30 text-purple-400 px-4 py-2.5 rounded-xl font-bold hover:bg-purple-500/20 transition-all text-sm active:scale-95">
-                    <Sparkles className="w-4 h-4" />Importar IA
+                  <button onClick={() => setShowImportModal(true)} aria-label="Importar Planilha"
+                    className="flex items-center gap-2 bg-gradient-to-r from-purple-600/20 to-blue-600/20 border border-purple-500/30 text-white px-4 py-2.5 rounded-xl font-bold hover:border-purple-400/50 transition-all text-sm active:scale-95">
+                    <Sparkles className="w-4 h-4 text-purple-400" />Importar Planilha
                   </button>
-                  <button
-                    onClick={() => { setForm({ ...EMPTY }); setEditItem(null); setShowModal(true); }}
-                    className="flex items-center gap-2 bg-ohmega-green text-ohmega-dark px-5 py-2.5 rounded-xl font-bold hover:bg-emerald-400 hover:shadow-[0_0_18px_rgba(0,255,163,0.35)] hover:scale-105 active:scale-95 transition-all"
-                  >
+                  <button onClick={() => { setEditItem(null); setForm({ ...EMPTY }); setShowModal(true); }} aria-label="Adicionar Item"
+                    className="flex items-center gap-2 bg-ohmega-green text-ohmega-dark px-5 py-2.5 rounded-xl font-bold hover:bg-emerald-400 transition-all text-sm shadow-xl hover:shadow-ohmega-green/20 active:scale-[0.98]">
                     <Plus className="w-4 h-4" />Adicionar Item
                   </button>
                 </>

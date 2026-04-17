@@ -1,6 +1,7 @@
-import { useState } from 'react';
-import { X, Sparkles, Loader2, CheckSquare, Square, Trash2 } from 'lucide-react';
+import { useState, useRef } from 'react';
+import { X, Sparkles, Loader2, CheckSquare, Square, Trash2, UploadCloud, FileSpreadsheet } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import * as XLSX from 'xlsx';
 
 interface ImportItem {
   id: number;
@@ -17,6 +18,29 @@ export default function AlmoxarifadoImportModal({ onClose, onImported, addToast 
   const [loading, setLoading] = useState(false);
   const [parsedItems, setParsedItems] = useState<ImportItem[]>([]);
   const [saving, setSaving] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    try {
+      if (file.name.endsWith('.xlsx') || file.name.endsWith('.xls')) {
+        const data = await file.arrayBuffer();
+        const workbook = XLSX.read(data);
+        const sheetName = workbook.SheetNames[0];
+        const csvText = XLSX.utils.sheet_to_csv(workbook.Sheets[sheetName]);
+        setText(prev => prev ? prev + '\n' + csvText : csvText);
+        addToast('Planilha extraída com sucesso! Pode clicar em Processar.', 'success');
+      } else {
+        const textData = await file.text();
+        setText(prev => prev ? prev + '\n' + textData : textData);
+        addToast('Arquivo extraído com sucesso!', 'success');
+      }
+    } catch (err: any) {
+      addToast('Erro ao ler arquivo: ' + err.message, 'error');
+    }
+  };
 
   async function handleAnalyze() {
     if (!text.trim()) return addToast('Cole algum texto da planilha primeiro.', 'warning');
@@ -117,17 +141,27 @@ REGRAS:
 
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {parsedItems.length === 0 ? (
-            <div className="space-y-4">
-              <p className="text-sm text-gray-300">Cole aqui os dados copiados do Excel/Sheets. A IA organizará os itens para você.</p>
+            <div className="space-y-4 flex flex-col items-center">
+              <div className="flex justify-between items-center w-full">
+                <p className="text-sm text-gray-300">Cole os dados aqui, ou importe uma planilha:</p>
+                <input type="file" accept=".csv,.xlsx,.xls,.txt" onChange={handleFileUpload} className="hidden" ref={fileInputRef} />
+                <button 
+                  onClick={() => fileInputRef.current?.click()}
+                  className="px-4 py-2 bg-[#121212] border border-gray-700 text-sm font-bold text-gray-300 rounded-xl hover:text-white hover:border-gray-500 transition flex items-center gap-2 active:scale-95"
+                >
+                  <FileSpreadsheet className="w-4 h-4" /> Importar Arquivo
+                </button>
+              </div>
+
               <textarea
                 value={text} onChange={e => setText(e.target.value)}
-                placeholder="Exemplo:&#10;Resistor 10k, 50, Gaveta 2&#10;Multímetro, 1, Em uso com João"
+                placeholder="Exemplo colado ou arquivo importado:&#10;Resistor 10k, 50, Gaveta 2&#10;Multímetro, 1, Em uso com João"
                 rows={10}
                 className="w-full bg-[#121212] border border-gray-700 rounded-xl px-4 py-3 text-sm text-white focus:border-ohmega-green outline-none transition resize-none custom-scrollbar"
               />
               <button
                 onClick={handleAnalyze} disabled={loading || !text.trim()}
-                className="w-full py-3 bg-ohmega-green text-ohmega-dark rounded-xl font-bold hover:bg-emerald-400 transition flex items-center justify-center gap-2 disabled:opacity-50 active:scale-95"
+                className="w-full py-3 bg-ohmega-green text-ohmega-dark rounded-xl font-bold hover:bg-emerald-400 transition flex items-center justify-center gap-2 disabled:opacity-50 active:scale-95 mt-4"
               >
                 {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Sparkles className="w-5 h-5" />}
                 {loading ? 'Analisando dados...' : 'Processar com IA'}

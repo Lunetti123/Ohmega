@@ -6,12 +6,18 @@
 DO $$
 DECLARE
     admin_id UUID;
+    misael_id UUID;
+    matheus_id UUID;
+    wagner_id UUID;
     project_uuid UUID;
 BEGIN
-    -- 1. Pega o ID do seu usuário (usando o e-mail cadastrado)
+    -- 1. Pega os IDs dos usuários
     SELECT id INTO admin_id FROM auth.users WHERE email = 'lucascites2@gmail.com' LIMIT 1;
+    SELECT id INTO misael_id FROM auth.users WHERE email = 'misaelfrf@gmail.com' LIMIT 1;
+    SELECT id INTO matheus_id FROM auth.users WHERE email = 'ttu.dourado@gmail.com' LIMIT 1;
+    SELECT id INTO wagner_id FROM auth.users WHERE email = 'wagnerahnert22@gmail.com' LIMIT 1;
     
-    -- Se não encontrar por e-mail, pega o primeiro admin disponível
+    -- Fallback se administrador falhar
     IF admin_id IS NULL THEN
         SELECT id INTO admin_id FROM public.users WHERE role = 'admin' LIMIT 1;
     END IF;
@@ -34,10 +40,24 @@ BEGIN
     END IF;
 
     -- 3. Inserir Membros Cadastrados
-    -- O Lucas será líder
     INSERT INTO public.project_members (project_id, user_id, role)
     VALUES (project_uuid, admin_id, 'lider')
     ON CONFLICT DO NOTHING;
+    
+    IF misael_id IS NOT NULL THEN
+        INSERT INTO public.project_members (project_id, user_id, role)
+        VALUES (project_uuid, misael_id, 'integrante') ON CONFLICT DO NOTHING;
+    END IF;
+
+    IF matheus_id IS NOT NULL THEN
+        INSERT INTO public.project_members (project_id, user_id, role)
+        VALUES (project_uuid, matheus_id, 'integrante') ON CONFLICT DO NOTHING;
+    END IF;
+
+    IF wagner_id IS NOT NULL THEN
+        INSERT INTO public.project_members (project_id, user_id, role)
+        VALUES (project_uuid, wagner_id, 'integrante') ON CONFLICT DO NOTHING;
+    END IF;
 
     -- 4. Inserir Tarefas Baseadas no Markdown
     INSERT INTO public.project_tasks (project_id, title, description, priority, status, task_type)
@@ -49,7 +69,7 @@ BEGIN
     ON CONFLICT DO NOTHING;
 
     -- 5. Inserir a Ata/Timeline detalhada como projeto de atividade
-    INSERT INTO public.project_activities (project_id, user_id, title, description, activity_type, hours_spent, activity_date)
+    INSERT INTO public.project_activities (project_id, user_id, title, content, activity_type, hours_spent, activity_date)
     VALUES 
         (project_uuid, admin_id, 'Reunião de Alinhamento e Troca do Arduino', 
          'Discutimos e decidimos utilizar o **ESP32** no lugar do Arduino UNO devido à necessidade de mais canais de PWM, dual-core, e suporte nativo à wifi.\n\nFicou claro que o ESP32 a 240mhz será mil vezes melhor para o processamento de esterçamento!', 
@@ -60,7 +80,7 @@ BEGIN
          'montagem', 3, CURRENT_DATE - INTERVAL '8 days'),
 
         (project_uuid, admin_id, 'Início do Firmware & Calibração do Servo', 
-         'Foi iniciado o firmware (lógica do esterçamento). Criamos um código em C++ rodando no ESP para encontrar o PMS/Ponto Morto do Servo Motor e calibrar \pm 45°.\nProblema de tensão detectado ao alimentar o conjunto...', 
+         'Foi iniciado o firmware (lógica do esterçamento). Criamos um código em C++ rodando no ESP para encontrar o PMS/Ponto Morto do Servo Motor e calibrar ±45°.\nProblema de tensão detectado ao alimentar o conjunto...', 
          'firmware', 5, CURRENT_DATE - INTERVAL '5 days'),
 
         (project_uuid, admin_id, 'Gambi... Solução Temporária com LDO', 
