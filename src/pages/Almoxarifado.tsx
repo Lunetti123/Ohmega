@@ -9,7 +9,7 @@ import Sidebar from '../components/Sidebar';
 import ToastContainer, { useToast } from '../components/Toast';
 import ConfirmModal from '../components/ConfirmModal';
 import AlmoxarifadoImportModal from '../components/AlmoxarifadoImportModal';
-import { Archive, Plus, Search, X, Trash2, Edit2, MapPin, Hash, AlertTriangle, Download, FileText, Menu, Sparkles } from 'lucide-react';
+import { Archive, Plus, Search, X, Trash2, Edit2, MapPin, Hash, AlertTriangle, Download, FileText, Menu, Sparkles, Hand, HandHeart, Loader2, UploadCloud } from 'lucide-react';
 import { inventarioSchema, getFirstZodError } from '../lib/schemas';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -25,7 +25,7 @@ function getStateCfg(state: string) {
   return STATES.find(s => s.key === state) ?? STATES[0];
 }
 
-const EMPTY = { name: '', description: '', quantity: 1, location: '', state: 'disponivel' };
+const EMPTY = { name: '', description: '', quantity: 1, location: '', state: 'disponivel', photo_url: '', uploading: false };
 
 export default function Almoxarifado() {
   const nav = useNavigate();
@@ -79,13 +79,13 @@ export default function Almoxarifado() {
     try {
       if (editItem) {
         // Optimistic update: reflete na UI antes da resposta do servidor
-        const updated = { ...editItem, name: form.name, description: form.description || null, quantity: form.quantity, location: form.location || null, state: form.state, updated_at: new Date().toISOString() };
+        const updated = { ...editItem, name: form.name, description: form.description || null, quantity: form.quantity, location: form.location || null, state: form.state, photo_url: form.photo_url || null, updated_at: new Date().toISOString() };
         setItems(prev => prev.map(i => i.id === editItem.id ? updated : i));
         setShowModal(false); setEditItem(null); setForm({ ...EMPTY });
         const { error } = await supabase.from('inventory_items').update({
           name: form.name, description: form.description || null,
           quantity: form.quantity, location: form.location || null,
-          state: form.state, updated_at: new Date().toISOString(),
+          state: form.state, photo_url: form.photo_url || null, updated_at: new Date().toISOString(),
         }).eq('id', editItem.id);
         if (error) throw error;
         await logAudit('Editou item', 'Item: ' + form.name, 'inventory', editItem.id);
@@ -94,7 +94,7 @@ export default function Almoxarifado() {
         const { data, error } = await supabase.from('inventory_items').insert({
           name: form.name, description: form.description || null,
           quantity: form.quantity, location: form.location || null,
-          state: form.state, created_by: profile.id,
+          state: form.state, photo_url: form.photo_url || null, created_by: profile.id,
         }).select().single();
         if (error) throw error;
         if (data) setItems(prev => [data, ...prev]);
@@ -125,6 +125,48 @@ export default function Almoxarifado() {
     }
     await logAudit('Removeu item', removed ? 'Item: ' + removed.name : 'ID: ' + confirmDel, 'inventory', confirmDel);
     addToast('Item removido.', 'warning');
+  };
+
+  const handleLoan = async (item: any, action: 'emprestar' | 'devolver') => {
+    try {
+      const newState = action === 'emprestar' ? 'em_uso' : 'disponivel';
+      const newBorrowedBy = action === 'emprestar' ? profile.id : null;
+      
+      setItems(prev => prev.map(i => i.id === item.id ? { ...i, state: newState, borrowed_by: newBorrowedBy } : i));
+      
+      const { error } = await supabase.from('inventory_items').update({
+        state: newState, borrowed_by: newBorrowedBy, borrowed_at: action === 'emprestar' ? new Date().toISOString() : null
+      }).eq('id', item.id);
+      
+      if (error) throw error;
+      
+      await supabase.from('inventory_loans').insert({
+        item_id: item.id, user_id: profile.id, user_name: profile.name, action: action === 'emprestar' ? 'emprestimo' : 'devolucao'
+      });
+      
+      addToast(action === 'emprestar' ? 'Item emprestado para você! ✋' : 'Item devolvido ao almoxarifado! 🙌');
+    } catch (e: any) {
+      addToast('Erro ao registrar empréstimo: ' + e.message, 'error');
+      fetchAll();
+    }
+  };
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setForm(f => ({ ...f, uploading: true }));
+    try {
+      const ext = file.name.split('.').pop();
+      const path = `inventory/${Date.now()}.${ext}`;
+      const { error } = await supabase.storage.from('project-files').upload(path, file);
+      if (error) throw error;
+      const { data } = supabase.storage.from('project-files').getPublicUrl(path);
+      setForm(f => ({ ...f, photo_url: data.publicUrl }));
+    } catch (err: any) {
+      addToast('Erro ao fazer upload da foto: ' + err.message, 'error');
+    } finally {
+      setForm(f => ({ ...f, uploading: false }));
+    }
   };
 
   const exportCSV = () => {
@@ -169,7 +211,7 @@ export default function Almoxarifado() {
   const lowStockItems = items.filter(i => i.state === 'disponivel' && i.quantity <= 2 && i.quantity > 0);
 
   const openEdit = (item: any) => {
-    setForm({ name: item.name, description: item.description ?? '', quantity: item.quantity, location: item.location ?? '', state: item.state });
+    setForm({ name: item.name, description: item.description ?? '', quantity: item.quantity, location: item.location ?? '', state: item.state, photo_url: item.photo_url || '', uploading: false });
     setEditItem(item);
     setShowModal(true);
   };
@@ -294,12 +336,20 @@ export default function Almoxarifado() {
                   className={`bg-[#161616] border border-gray-800 rounded-2xl p-5 shadow-xl hover:border-gray-700 transition-all hover:scale-[1.01] animate-fade-in-up flex flex-col gap-3`}
                   style={{ animationDelay: `${idx * 0.04}s` }}
                 >
-                  <div className="flex justify-between items-start">
-                    <h3 className="font-extrabold text-base text-white truncate flex-1 mr-2">{item.name}</h3>
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full flex-shrink-0 ${state.bg} border ${state.border} ${state.color}`}>{state.label}</span>
+                  <div className="flex gap-4 items-start">
+                    {item.photo_url && (
+                      <div className="w-16 h-16 rounded-lg overflow-hidden border border-gray-800 flex-shrink-0 bg-black">
+                        <img src={item.photo_url} alt={item.name} className="w-full h-full object-cover" loading="lazy" />
+                      </div>
+                    )}
+                    <div className="flex-1 min-w-0 flex flex-col gap-2">
+                      <div className="flex justify-between items-start">
+                        <h3 className="font-extrabold text-base text-white truncate mr-2">{item.name}</h3>
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full flex-shrink-0 ${state.bg} border ${state.border} ${state.color}`}>{state.label}</span>
+                      </div>
+                      {item.description && <p className="text-xs text-gray-500 leading-relaxed line-clamp-2">{item.description}</p>}
+                    </div>
                   </div>
-
-                  {item.description && <p className="text-xs text-gray-500 leading-relaxed">{item.description}</p>}
 
                   <div className="flex gap-4 text-xs text-gray-500 flex-wrap">
                     <span className={`flex items-center gap-1 font-bold ${qtyColor}`}>
@@ -310,12 +360,23 @@ export default function Almoxarifado() {
                   </div>
 
                   {canManage && (
-                    <div className="flex gap-2 mt-1 pt-3 border-t border-gray-800">
-                      <button onClick={() => openEdit(item)} className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/25 text-xs font-bold hover:bg-blue-500/20 transition-all active:scale-95">
-                        <Edit2 className="w-3.5 h-3.5" />Editar
+                    <div className="flex gap-2 mt-2 pt-3 border-t border-gray-800">
+                      {item.state === 'disponivel' && item.quantity > 0 && (
+                        <button onClick={() => handleLoan(item, 'emprestar')} className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/25 text-xs font-bold hover:bg-purple-500/20 transition-all active:scale-95">
+                          <Hand className="w-4 h-4" />Pegar
+                        </button>
+                      )}
+                      {item.state === 'em_uso' && item.borrowed_by === profile.id && (
+                        <button onClick={() => handleLoan(item, 'devolver')} className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-green-500/10 text-green-400 border border-green-500/25 text-xs font-bold hover:bg-green-500/20 transition-all active:scale-95">
+                          <HandHeart className="w-4 h-4" />Devolver
+                        </button>
+                      )}
+                      
+                      <button onClick={() => openEdit(item)} className="flex items-center justify-center gap-1.5 p-2.5 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/25 text-xs font-bold hover:bg-blue-500/20 transition-all active:scale-95">
+                        <Edit2 className="w-4 h-4" />
                       </button>
-                      <button onClick={() => setConfirmDel(item.id)} className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl bg-red-500/10 text-red-400 border border-red-500/25 text-xs font-bold hover:bg-red-500/20 transition-all active:scale-95">
-                        <Trash2 className="w-3.5 h-3.5" />Remover
+                      <button onClick={() => setConfirmDel(item.id)} className="flex items-center justify-center gap-1.5 p-2.5 rounded-xl bg-red-500/10 text-red-400 border border-red-500/25 text-xs font-bold hover:bg-red-500/20 transition-all active:scale-95">
+                        <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
                   )}
@@ -334,9 +395,26 @@ export default function Almoxarifado() {
               <h2 id="almoxarifado-modal-title" className="text-xl font-bold">{editItem ? '✏️ Editar Item' : '📦 Novo Item'}</h2>
               <button onClick={() => { setShowModal(false); setEditItem(null); }} aria-label="Fechar" className="text-gray-400 hover:text-white transition active:scale-90"><X className="w-6 h-6" aria-hidden="true" /></button>
             </div>
-            <div className="p-6 space-y-4">
-              <input type="text" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Nome do item *" className="w-full bg-[#121212] border border-gray-700 rounded-xl px-4 py-3 focus:border-ohmega-green outline-none transition" />
-              <textarea value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="Descrição (opcional)" rows={2} className="w-full bg-[#121212] border border-gray-700 rounded-xl px-4 py-3 focus:border-ohmega-green outline-none transition resize-none" />
+            <div className="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
+              
+              <div className="flex gap-4 max-w-full">
+                {form.photo_url && (
+                  <div className="w-16 h-16 rounded-xl flex-shrink-0 bg-black overflow-hidden border border-gray-700 relative group">
+                    <img src={form.photo_url} alt="Item" className="w-full h-full object-cover" />
+                    <button onClick={() => setForm(f => ({ ...f, photo_url: '' }))} className="absolute inset-0 bg-red-500/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition"><Trash2 className="w-4 h-4 text-white" /></button>
+                  </div>
+                )}
+                <label className="flex-1 border-2 border-dashed border-gray-700 rounded-xl bg-[#121212] hover:border-ohmega-green/50 hover:bg-[#1a1a1a] transition cursor-pointer flex flex-col items-center justify-center py-4 relative">
+                  <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" disabled={form.uploading} />
+                  {form.uploading ? <Loader2 className="w-5 h-5 text-ohmega-green animate-spin" /> : <UploadCloud className="w-5 h-5 text-gray-500" />}
+                  <span className="text-[10px] text-gray-400 font-bold uppercase mt-1">
+                    {form.uploading ? 'Carregando' : form.photo_url ? 'Trocar Foto' : 'Adicionar Foto'}
+                  </span>
+                </label>
+              </div>
+
+              <input type="text" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Nome do item *" className="w-full bg-[#121212] border border-gray-700 rounded-xl px-4 py-3 focus:border-ohmega-green outline-none transition text-sm" />
+              <textarea value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="Descrição (opcional)" rows={2} className="w-full bg-[#121212] border border-gray-700 rounded-xl px-4 py-3 focus:border-ohmega-green outline-none transition resize-none text-sm" />
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
@@ -361,7 +439,7 @@ export default function Almoxarifado() {
                 </div>
               </div>
 
-              <button onClick={handleSave} disabled={saving || !form.name} className="w-full bg-ohmega-green text-ohmega-dark py-3 rounded-xl font-bold hover:bg-emerald-400 transition-all disabled:opacity-50 active:scale-[0.98]">
+              <button onClick={handleSave} disabled={saving || !form.name || form.uploading} className="w-full bg-ohmega-green text-ohmega-dark py-3 rounded-xl font-bold hover:bg-emerald-400 transition-all disabled:opacity-50 active:scale-[0.98]">
                 {saving ? 'Salvando...' : editItem ? 'Salvar Alterações ✏️' : 'Adicionar Item 📦'}
               </button>
             </div>
