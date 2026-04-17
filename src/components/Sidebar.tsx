@@ -157,6 +157,9 @@ export default function Sidebar({ isOpen, onToggle, active, profile, comunicados
           <NavItem icon={<Megaphone />}     text="Comunicados"          isOpen={isOpen} active={active === 'comunicados'}  onClick={() => goTo('/comunicados')} badge={badgeCount} />
           <NavItem icon={<CalendarIcon />}  text="Agenda Oficial"       isOpen={isOpen} active={active === 'agenda'}       onClick={() => goTo('/agenda')} />
           <NavItem icon={<Archive />}       text="Almoxarifado"         isOpen={isOpen} active={active === 'almoxarifado'} onClick={() => goTo('/almoxarifado')} />
+          {canManageMembers && (
+            <NavItem icon={<Clock />}       text="Gestão de Horas"      isOpen={isOpen} active={active === 'horas'}        onClick={() => goTo('/horas')} />
+          )}
           <NavItem icon={<FolderKanban />}  text="Projetos e Atividades" isOpen={isOpen} active={active === 'pecas'}       onClick={() => goTo('/projetos')} />
           <NavItem icon={<BarChart3 />}     text="Auditoria"            isOpen={isOpen} active={active === 'auditoria'}    onClick={() => goTo('/auditoria')} />
           {canManageMembers && (

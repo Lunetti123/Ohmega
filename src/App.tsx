@@ -17,6 +17,7 @@ const Agenda = lazy(() => import('./pages/Agenda'));
 const Auditoria = lazy(() => import('./pages/Auditoria'));
 const Comunicados = lazy(() => import('./pages/Comunicados'));
 const Membros = lazy(() => import('./pages/Membros'));
+const Horas = lazy(() => import('./pages/Horas'));
 const Almoxarifado = lazy(() => import('./pages/Almoxarifado'));
 const Projetos = lazy(() => import('./pages/Projetos'));
 const ProjetoDetalhe = lazy(() => import('./pages/ProjetoDetalhe'));
@@ -75,6 +76,7 @@ function App() {
             <Route path="/comunicados" element={<Comunicados />} />
             <Route path="/membros" element={<Membros />} />
             <Route path="/almoxarifado" element={<Almoxarifado />} />
+            <Route path="/horas" element={<Horas />} />
             <Route path="/projetos" element={<Projetos />} />
             <Route path="/projetos/:id" element={<ProjetoDetalhe />} />
             <Route path="/stats" element={<Stats />} />
