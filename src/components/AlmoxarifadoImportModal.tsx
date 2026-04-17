@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react';
-import { X, Sparkles, Loader2, CheckSquare, Square, Trash2, UploadCloud, FileSpreadsheet } from 'lucide-react';
+import { X, Sparkles, Loader2, CheckSquare, Square, Trash2, FileSpreadsheet } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import * as XLSX from 'xlsx';
 
