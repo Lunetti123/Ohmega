@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
+import ActivityTimeline from '../components/ActivityTimeline';
 import { useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { logAudit } from '../lib/audit';
@@ -12,7 +13,7 @@ import { useAI } from '../lib/AIContext';
 import { sendTaskAssignedEmail, isEmailConfigured } from '../lib/email';
 import {
   ArrowLeft, Plus, X, Users, CheckSquare, Clock, Paperclip,
-  MessageSquare, Sparkles, Send, Trash2, Edit2, ChevronDown,
+  MessageSquare, Sparkles, Send, Trash2, Edit2, ChevronDown, BookOpen,
   FileText, Upload, Bot, Loader2, Brain, Bookmark, BookmarkCheck,
   AlertTriangle, Lightbulb, Menu,
   Calendar, UserCheck, Settings, Square, SquareCheck,
@@ -35,7 +36,7 @@ const MEMBER_ROLES = ['lider', 'membro', 'auxiliar'];
 
 const PROJ_STATUSES = ['ativo', 'pausado', 'concluido', 'cancelado'];
 
-type Tab    = 'kanban' | 'membros' | 'arquivos' | 'comentarios' | 'gpt';
+type Tab    = 'kanban' | 'membros' | 'diario' | 'arquivos' | 'comentarios' | 'gpt';
 type AiSub  = 'relatorio' | 'sugestoes' | 'historico' | 'chat';
 
 const REPORT_LEVELS = [
@@ -839,6 +840,7 @@ export default function ProjetoDetalhe() {
   const TABS: { key: Tab; label: string; icon: React.ReactNode }[] = [
     { key: 'kanban',      label: 'Tarefas',     icon: <CheckSquare className="w-4 h-4" /> },
     { key: 'membros',     label: 'Membros',      icon: <Users className="w-4 h-4" /> },
+    { key: 'diario',      label: 'Diário',       icon: <BookOpen className="w-4 h-4" /> },
     { key: 'arquivos',    label: 'Arquivos',     icon: <Paperclip className="w-4 h-4" /> },
     { key: 'comentarios', label: 'Comentários',  icon: <MessageSquare className="w-4 h-4" /> },
     { key: 'gpt',         label: 'Assistente IA',icon: <Sparkles className="w-4 h-4" /> },
@@ -1179,6 +1181,18 @@ export default function ProjetoDetalhe() {
                 ))}
               </div>
             </div>
+          )}
+
+          {/* ── TAB: DIÁRIO ─────────────────────────────── */}
+          {tab === 'diario' && (
+            <ActivityTimeline
+              projectId={id!}
+              userId={profile.id}
+              userName={profile.name}
+              canManage={canManage}
+              allUsers={allUsers}
+              addToast={addToast}
+            />
           )}
 
           {/* ── TAB: COMENTÁRIOS ────────────────────────── */}
