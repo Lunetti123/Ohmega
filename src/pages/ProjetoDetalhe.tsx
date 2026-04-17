@@ -16,7 +16,7 @@ import {
   MessageSquare, Sparkles, Send, Trash2, Edit2, ChevronDown, BookOpen,
   FileText, Upload, Bot, Loader2, Brain, Bookmark, BookmarkCheck,
   AlertTriangle, Lightbulb, Menu,
-  Calendar, UserCheck, Settings, Square, SquareCheck,
+  Calendar, UserCheck, Settings, Square, SquareCheck, Image as ImageIcon
 } from 'lucide-react';
 
 const TASK_STATUSES = [
@@ -159,7 +159,7 @@ ${tasks.map(t => `- [${t.status}] ${t.title} | ${t.priority ?? 'média'} | ${t.a
 `;
 }
 
-function buildProjectChatPrompt(project: any, tasks: any[], members: any[], files: any[]): string {
+function buildProjectChatPrompt(project: any, tasks: any[], members: any[], files: any[], activities: any[] = []): string {
   const memberList = members.length
     ? members.map((m: any) => `- "${m.user_name}" (id: ${m.user_id}, cargo: ${m.role ?? 'membro'})`).join('\n')
     : '- Nenhum membro cadastrado neste projeto';
@@ -185,7 +185,11 @@ Criado por: ${project.created_by_name}${project.reviewer_name ? ` | Revisor: ${p
 Período: ${project.start_date ?? 'N/D'} → ${project.end_date ?? 'N/D'}
 
 === TAREFAS (${tasks.length} total · ${atrasadas.length} atrasada${atrasadas.length !== 1 ? 's' : ''}) ===
+=== TAREFAS (${tasks.length} total · ${atrasadas.length} atrasada${atrasadas.length !== 1 ? 's' : ''}) ===
 ${tasks.map((t: any) => `- [${t.status}] ${t.title} | ${t.priority ?? 'média'} | ${t.assigned_to_name ?? 'sem responsável'} | prazo: ${t.due_date ?? 'N/D'}`).join('\n') || '- Nenhuma tarefa'}
+
+=== ÚLTIMAS ATIVIDADES NO DIÁRIO ===
+${activities.length ? activities.map((a: any) => `- ${new Date(a.activity_date + 'T12:00:00').toLocaleDateString('pt-BR')}: ${a.title} (${a.hours_spent}h, tipo: ${a.activity_type})`).join('\n') : '- Nenhuma atividade registrada recente'}
 
 === CAPACIDADES ===
 Você PODE criar tarefas. Quando o usuário pedir, retorne EXATAMENTE este JSON (sem nada antes/depois):
@@ -661,12 +665,7 @@ export default function ProjetoDetalhe() {
       const { data: msgs } = await supabase.from('ai_messages').select('*').eq('session_id', existing.id).order('created_at', { ascending: true });
       if (msgs) setProjChatMsgs(msgs);
     } else {
-      const { data } = await supabase.from('ai_sessions').insert({
-        user_id: profile.id, user_name: profile.name,
-        title: `Chat — ${project.title}`, context_type: 'project_chat',
-        context_id: id,
-      }).select().single();
-      if (data) { setProjChatSessId(data.id); setProjChatMsgs([]); }
+      setProjChatSessId(null); setProjChatMsgs([]);
     }
   }, [profile, project, id]);
 
@@ -675,35 +674,53 @@ export default function ProjetoDetalhe() {
   }, [projChatMsgs, projChatSending]);
 
   const handleProjChat = async () => {
-    if (!projChatInput.trim() || !projChatSessId || projChatSending || !profile) return;
+    if (!projChatInput.trim() || projChatSending || !profile) return;
     const text = projChatInput.trim();
     setProjChatInput('');
     setProjChatSending(true);
-    await supabase.from('ai_messages').insert({ session_id: projChatSessId, role: 'user', content: text });
-    const { data: allMsgs } = await supabase.from('ai_messages').select('*').eq('session_id', projChatSessId).order('created_at', { ascending: true });
+
+    let sessId = projChatSessId;
+    if (!sessId) {
+      const { data } = await supabase.from('ai_sessions').insert({
+        user_id: profile.id, user_name: profile.name,
+        title: `Chat — ${project.title}`, context_type: 'project_chat',
+        context_id: id,
+      }).select().single();
+      if (data) {
+        sessId = data.id;
+        setProjChatSessId(sessId);
+      } else {
+        setProjChatSending(false);
+        return;
+      }
+    }
+
+    await supabase.from('ai_messages').insert({ session_id: sessId, role: 'user', content: text });
+    const { data: allMsgs } = await supabase.from('ai_messages').select('*').eq('session_id', sessId).order('created_at', { ascending: true });
     const msgs = allMsgs ?? [];
     setProjChatMsgs(msgs);
 
     try {
-      const sysPrompt = buildProjectChatPrompt(project, tasks, members, files);
+      const { data: acts } = await supabase.from('project_activities').select('title, activity_type, activity_date, hours_spent').eq('project_id', id).order('activity_date', { ascending: false }).limit(10);
+      const sysPrompt = buildProjectChatPrompt(project, tasks, members, files, acts ?? []);
       const history: ChatMessage[] = [
         { role: 'system', content: sysPrompt },
         ...msgs.slice(-12).map((m: any) => ({ role: m.role as 'user' | 'assistant', content: m.content })),
       ];
       const { content, tokens_input, tokens_output } = await chatCompletionWithHistory(history, 1500);
 
-      await supabase.from('ai_messages').insert({ session_id: projChatSessId, role: 'assistant', content });
+      await supabase.from('ai_messages').insert({ session_id: sessId, role: 'assistant', content });
       await supabase.from('ai_usage').insert({
         user_id: profile.id, user_name: profile.name, action: 'project_chat',
         tokens_input, tokens_output, model: 'gpt-4o-mini', context_type: 'project_chat', context_id: id,
       });
-      await supabase.from('ai_sessions').update({ updated_at: new Date().toISOString() }).eq('id', projChatSessId);
+      await supabase.from('ai_sessions').update({ updated_at: new Date().toISOString() }).eq('id', sessId);
 
-      const { data: updated } = await supabase.from('ai_messages').select('*').eq('session_id', projChatSessId).order('created_at', { ascending: true });
+      const { data: updated } = await supabase.from('ai_messages').select('*').eq('session_id', sessId).order('created_at', { ascending: true });
       if (updated) setProjChatMsgs(updated);
     } catch (e: any) {
-      await supabase.from('ai_messages').insert({ session_id: projChatSessId, role: 'assistant', content: `⚠️ Erro: ${e.message}` });
-      const { data: updated } = await supabase.from('ai_messages').select('*').eq('session_id', projChatSessId).order('created_at', { ascending: true });
+      await supabase.from('ai_messages').insert({ session_id: sessId, role: 'assistant', content: `⚠️ Erro: ${e.message}` });
+      const { data: updated } = await supabase.from('ai_messages').select('*').eq('session_id', sessId).order('created_at', { ascending: true });
       if (updated) setProjChatMsgs(updated);
     } finally { setProjChatSending(false); }
   };
@@ -1158,27 +1175,47 @@ export default function ProjetoDetalhe() {
                 )}
               </div>
               {files.length === 0 && <p className="text-gray-500 text-center py-12">Nenhum arquivo enviado ainda.</p>}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {files.map(f => (
-                  <div key={f.id} className="bg-[#161616] border border-gray-800 rounded-xl p-4 flex items-start gap-3 hover:border-gray-700 transition group">
-                    <FileText className="w-8 h-8 text-ohmega-green flex-shrink-0 mt-0.5" />
-                    <div className="flex-1 min-w-0">
-                      <a href={f.file_url} target="_blank" rel="noopener noreferrer" className="font-bold text-sm text-white hover:text-ohmega-green transition truncate block">{f.name}</a>
-                      <p className="text-[10px] text-gray-500 mt-0.5">{f.uploaded_by_name} · {new Date(f.created_at).toLocaleDateString('pt-BR')}</p>
-                      <button
-                        onClick={() => analyzeFileWithAI(f)}
-                        className="mt-2 flex items-center gap-1.5 text-[10px] font-bold text-ohmega-green hover:text-emerald-300 transition bg-ohmega-green/5 border border-ohmega-green/20 px-2.5 py-1 rounded-lg hover:bg-ohmega-green/10 active:scale-95"
-                      >
-                        <Brain className="w-3 h-3" />Analisar com IA
-                      </button>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {files.map(f => {
+                  const isImage = /\.(jpg|jpeg|png|gif|webp)$/i.test(f.name);
+                  return (
+                    <div key={f.id} className="bg-[#161616] border border-gray-800 rounded-xl overflow-hidden hover:border-gray-700 transition group flex flex-col">
+                      {isImage ? (
+                        <a href={f.file_url} target="_blank" rel="noopener noreferrer" className="w-full h-32 block overflow-hidden bg-[#121212]">
+                          <img src={f.file_url} alt={f.name} className="w-full h-full object-cover transition-transform group-hover:scale-105" loading="lazy" />
+                        </a>
+                      ) : (
+                        <div className="w-full h-32 bg-[#121212] flex items-center justify-center">
+                          <FileText className="w-12 h-12 text-gray-700 group-hover:text-ohmega-green transition" />
+                        </div>
+                      )}
+                      <div className="p-4 flex-1 flex flex-col">
+                        <div className="flex items-start gap-2">
+                          <div className="mt-0.5">
+                            {isImage ? <ImageIcon className="w-4 h-4 text-emerald-500" /> : <FileText className="w-4 h-4 text-blue-500" />}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <a href={f.file_url} target="_blank" rel="noopener noreferrer" className="font-bold text-sm text-white hover:text-ohmega-green transition truncate block" title={f.name}>{f.name}</a>
+                            <p className="text-[10px] text-gray-500 mt-1">{f.uploaded_by_name} · {new Date(f.created_at).toLocaleDateString('pt-BR')}</p>
+                            {!isImage && (
+                              <button
+                                onClick={() => analyzeFileWithAI(f)}
+                                className="mt-3 flex items-center gap-1.5 text-[10px] font-bold text-ohmega-green hover:text-emerald-300 transition bg-ohmega-green/5 border border-ohmega-green/20 px-2.5 py-1.5 rounded-lg hover:bg-ohmega-green/10 active:scale-95 w-max"
+                              >
+                                <Brain className="w-3 h-3" />Analisar com IA
+                              </button>
+                            )}
+                          </div>
+                          {canManage && (
+                            <button onClick={() => deleteFile(f.id)} className="text-gray-600 hover:text-red-400 transition opacity-0 group-hover:opacity-100 active:scale-90 flex-shrink-0 p-1 bg-black/40 rounded-lg ml-2">
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
                     </div>
-                    {canManage && (
-                      <button onClick={() => deleteFile(f.id)} className="text-gray-600 hover:text-red-400 transition opacity-0 group-hover:opacity-100 active:scale-90 flex-shrink-0">
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}

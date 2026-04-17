@@ -3,10 +3,10 @@ import { supabase } from '../lib/supabase';
 import Sidebar from '../components/Sidebar';
 import ToastContainer, { useToast } from '../components/Toast';
 import {
-  Clock, BarChart3, Users, Filter, Download, Calendar,
+  Clock, BarChart3, Users, Download,
   Loader2, Menu, FolderOpen, AlertTriangle
 } from 'lucide-react';
-import { downloadCSV } from '../lib/csv';
+import { exportToCSV } from '../lib/csv';
 
 interface Profile {
   id: string;
@@ -71,15 +71,16 @@ export default function Horas() {
 
   const exportCSV = () => {
     if (hourLogs.length === 0) return;
-    const data = filteredLogs.map(l => ({
-      Data: new Date(l.log_date + 'T12:00:00').toLocaleDateString('pt-BR'),
-      Membro: l.user_name,
-      Projeto: l.projects?.title || 'Geral',
-      Horas: l.hours.toString(),
-      Descrição: l.description || '',
-      Tipo: l.auto_estimated ? 'Estimativa Automática' : 'Manual',
-    }));
-    downloadCSV(data, `relatorio_horas_${new Date().toISOString().split('T')[0]}.csv`);
+    const headers = ['Data', 'Membro', 'Projeto', 'Horas', 'Descrição', 'Tipo'];
+    const rows = filteredLogs.map(l => [
+      new Date(l.log_date + 'T12:00:00').toLocaleDateString('pt-BR'),
+      l.user_name ?? '',
+      l.projects?.title || 'Geral',
+      l.hours.toString(),
+      l.description || '',
+      l.auto_estimated ? 'Estimativa Automática' : 'Manual',
+    ]);
+    exportToCSV(`relatorio_horas_${new Date().toISOString().split('T')[0]}.csv`, headers, rows);
     addToast('Relatório CSV exportado!', 'success');
   };
 

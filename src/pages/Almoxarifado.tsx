@@ -8,7 +8,8 @@ import { getErrorMessage } from '../lib/funMessages';
 import Sidebar from '../components/Sidebar';
 import ToastContainer, { useToast } from '../components/Toast';
 import ConfirmModal from '../components/ConfirmModal';
-import { Archive, Plus, Search, X, Trash2, Edit2, MapPin, Hash, AlertTriangle, Download, FileText, Menu } from 'lucide-react';
+import AlmoxarifadoImportModal from '../components/AlmoxarifadoImportModal';
+import { Archive, Plus, Search, X, Trash2, Edit2, MapPin, Hash, AlertTriangle, Download, FileText, Menu, Sparkles } from 'lucide-react';
 import { inventarioSchema, getFirstZodError } from '../lib/schemas';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -38,6 +39,7 @@ export default function Almoxarifado() {
   const [search, setSearch]     = useState('');
   const [filterState, setFilterState] = useState('all');
   const [showModal, setShowModal] = useState(false);
+  const [showImportModal, setShowImportModal] = useState(false);
   const [editItem, setEditItem]   = useState<any>(null);
   const [form, setForm]           = useState({ ...EMPTY });
   const [saving, setSaving]       = useState(false);
@@ -216,12 +218,18 @@ export default function Almoxarifado() {
                 <FileText className="w-4 h-4" />Exportar PDF
               </button>
               {canManage && (
-                <button
-                  onClick={() => { setForm({ ...EMPTY }); setEditItem(null); setShowModal(true); }}
-                  className="flex items-center gap-2 bg-ohmega-green text-ohmega-dark px-5 py-2.5 rounded-xl font-bold hover:bg-emerald-400 hover:shadow-[0_0_18px_rgba(0,255,163,0.35)] hover:scale-105 active:scale-95 transition-all"
-                >
-                  <Plus className="w-4 h-4" />Adicionar Item
-                </button>
+                <>
+                  <button onClick={() => setShowImportModal(true)} aria-label="Importar via IA"
+                    className="flex items-center gap-2 bg-purple-500/10 border border-purple-500/30 text-purple-400 px-4 py-2.5 rounded-xl font-bold hover:bg-purple-500/20 transition-all text-sm active:scale-95">
+                    <Sparkles className="w-4 h-4" />Importar IA
+                  </button>
+                  <button
+                    onClick={() => { setForm({ ...EMPTY }); setEditItem(null); setShowModal(true); }}
+                    className="flex items-center gap-2 bg-ohmega-green text-ohmega-dark px-5 py-2.5 rounded-xl font-bold hover:bg-emerald-400 hover:shadow-[0_0_18px_rgba(0,255,163,0.35)] hover:scale-105 active:scale-95 transition-all"
+                  >
+                    <Plus className="w-4 h-4" />Adicionar Item
+                  </button>
+                </>
               )}
             </div>
           </div>
@@ -360,6 +368,8 @@ export default function Almoxarifado() {
           </div>
         </div>
       )}
+
+      {showImportModal && <AlmoxarifadoImportModal onClose={() => setShowImportModal(false)} onImported={fetchAll} addToast={addToast} />}
 
       <ToastContainer toasts={toasts} removeToast={removeToast} />
       <ConfirmModal

@@ -3,13 +3,13 @@ import { useEffect, memo } from 'react';
 import {
   Calendar as CalendarIcon, Users, LogOut, Activity,
   FolderKanban, Menu, BarChart3, Megaphone, Archive, TrendingUp, Sparkles,
-  User as UserIcon,
+  User as UserIcon, Clock
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useNotificationStore } from '../stores/useNotificationStore';
 
 export type ActivePage =
-  | 'dashboard' | 'comunicados' | 'agenda' | 'almoxarifado'
+  | 'dashboard' | 'comunicados' | 'agenda' | 'almoxarifado' | 'horas'
   | 'pecas' | 'auditoria' | 'membros' | 'profile' | 'stats' | 'atualizacoes';
 
 interface SidebarProps {
