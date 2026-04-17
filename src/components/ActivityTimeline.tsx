@@ -473,10 +473,10 @@ export default function ActivityTimeline({ projectId, userId, userName, canManag
                               <div className="w-4 h-4 rounded-full bg-gradient-to-tr from-ohmega-green to-emerald-600 flex items-center justify-center text-[7px] font-bold text-ohmega-dark overflow-hidden flex-shrink-0">
                                 {author?.avatar_url
                                   ? <img src={author.avatar_url} alt="" className="w-full h-full object-cover" />
-                                  : act.user_name?.charAt(0).toUpperCase() ?? '?'
+                                  : (author?.name?.charAt(0) || act.user_name?.charAt(0) || '?').toUpperCase()
                                 }
                               </div>
-                              {act.user_name?.split(' ')[0]}
+                              <span className="font-semibold">{author?.name?.split(' ')[0] ?? act.user_name?.split(' ')[0] ?? 'Usuário'}</span>
                             </div>
                             {/* Tipo */}
                             <span style={{ color: typeInfo.color }}>{typeInfo.label}</span>

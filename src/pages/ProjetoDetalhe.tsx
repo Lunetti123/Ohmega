@@ -255,6 +255,7 @@ export default function ProjetoDetalhe() {
   const [files, setFiles] = useState<any[]>([]);
   const [allUsers, setAllUsers] = useState<any[]>([]);
   const [teamRoles, setTeamRoles] = useState<any[]>([]);
+  const [activities, setActivities] = useState<any[]>([]);
   const [tab, setTab] = useState<Tab>('kanban');
 
   // Task form
@@ -332,13 +333,14 @@ export default function ProjetoDetalhe() {
     if (up.name === 'Usuário Sem Nome' || !up.name) up.name = session.user.email?.split('@')[0] ?? '';
     setProfile(up);
 
-    const [projRes, tasksRes, membersRes, commentsRes, filesRes, usersRes] = await Promise.all([
+    const [projRes, tasksRes, membersRes, commentsRes, filesRes, usersRes, actsRes] = await Promise.all([
       supabase.from('projects').select('*').eq('id', id).single(),
       supabase.from('project_tasks').select('*').eq('project_id', id).order('created_at', { ascending: true }),
       supabase.from('project_members').select('*').eq('project_id', id),
       supabase.from('project_comments').select('*').eq('project_id', id).order('created_at', { ascending: true }),
       supabase.from('project_files').select('*').eq('project_id', id).order('created_at', { ascending: false }),
       supabase.from('users').select('id,name,email,avatar_url').neq('role', 'public'),
+      supabase.from('project_activities').select('*').eq('project_id', id),
     ]);
 
     if (!projRes.data) { nav('/projetos'); return; }
@@ -348,6 +350,7 @@ export default function ProjetoDetalhe() {
     if (commentsRes.data) setComments(commentsRes.data);
     if (filesRes.data) setFiles(filesRes.data);
     if (usersRes.data) setAllUsers(usersRes.data);
+    if (actsRes.data) setActivities(actsRes.data);
     const { data: rolesData } = await supabase.from('team_roles').select('*').order('name');
     if (rolesData) setTeamRoles(rolesData);
     // Reports
@@ -846,6 +849,11 @@ export default function ProjetoDetalhe() {
   const memberUserIds = new Set(members.map(m => m.user_id));
   const availableUsers = allUsers.filter(u => !memberUserIds.has(u.id));
   const isCreator = profile?.id === project?.created_by || ['developer','professora'].includes(profile?.role ?? '');
+  
+  // Calculate computed aggregations
+  const totalComputedHours = activities.reduce((acc, a) => acc + (a.hours_spent || 0), 0);
+  const totalEstimatedHours = tasks.reduce((acc, t) => acc + (t.estimated_hours || 0), 0) + (project?.estimated_hours || 0);
+  const getComputedHoursByMember = (userId: string) => activities.filter(a => a.user_id === userId).reduce((acc, a) => acc + (a.hours_spent || 0), 0);
 
   // Tempo restante
   const daysRemaining = (() => {
@@ -889,10 +897,11 @@ export default function ProjetoDetalhe() {
                   <h1 className="text-2xl font-extrabold text-white tracking-tight leading-tight">{project?.title}</h1>
                   {project?.description && <p className="text-gray-400 mt-2 text-sm leading-relaxed max-w-2xl">{project.description}</p>}
                   <div className="flex gap-3 mt-3 flex-wrap text-xs text-gray-500">
-                    <span className="text-gray-600">por {project?.created_by_name}</span>
+                    <span className="text-gray-600 font-medium">por {allUsers.find(u => u.id === project?.created_by)?.name ?? project?.created_by_name ?? 'Administrador'}</span>
                     {project?.start_date && <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{new Date(project.start_date + 'T00:00:00').toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' })}</span>}
                     {project?.end_date && <span className="flex items-center gap-1">até {new Date(project.end_date + 'T00:00:00').toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' })}</span>}
-                    {project?.estimated_hours && <span>{project.estimated_hours}h estimadas</span>}
+                    {totalEstimatedHours > 0 && <span className="text-purple-400 font-semibold">{totalEstimatedHours}h estimadas</span>}
+                    {totalComputedHours > 0 && <span className="text-ohmega-green font-semibold">{totalComputedHours}h registradas totais</span>}
                     {project?.reviewer_name && (
                       <span className="flex items-center gap-1 text-purple-400">
                         <UserCheck className="w-3 h-3" />{project.reviewer_name}
@@ -1149,8 +1158,11 @@ export default function ProjetoDetalhe() {
                       {u?.avatar_url ? <img src={u.avatar_url} alt={u?.name ?? 'Avatar'} loading="lazy" className="w-full h-full object-cover" /> : u?.name?.charAt(0).toUpperCase() ?? '?'}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="font-bold text-white">{u?.name ?? 'Membro'}</p>
-                      <p className="text-xs text-gray-500 capitalize">{m.role} · {m.hours_logged ?? 0}h registradas</p>
+                      <p className="font-bold text-white mb-0.5">{u?.name ?? 'Membro'}</p>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-gray-500 capitalize px-2 py-0.5 border border-gray-700 bg-gray-800/50 rounded-lg">{m.role}</span>
+                        <span className="text-[11px] font-semibold text-gray-400">{getComputedHoursByMember(m.user_id)}h registradas</span>
+                      </div>
                     </div>
                     {canManage && (
                       <button onClick={() => removeMember(m.id)} className="text-gray-500 hover:text-red-400 transition active:scale-90 p-1"><Trash2 className="w-4 h-4" /></button>
