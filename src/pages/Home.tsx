@@ -9,6 +9,12 @@ const ROLE_TRANSLATIONS: Record<string, string> = {
   member: 'Membro',
   marketing: 'Marketing',
   diretor: 'Diretor(a)',
+  coordenador: 'Coordenador(a)',
+  orientador: 'Orientador(a)',
+  professor: 'Professor(a)',
+  tesoureiro: 'Tesoureiro(a)',
+  lider: 'Líder',
+  presidente: 'Presidente',
 };
 
 interface HomeMember {
@@ -27,17 +33,18 @@ function Home() {
   const orbitRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<number>(0);
   const timeRef = useRef(0);
-  const speedRef = useRef(1); // 1 = normal, 0.1 = hover slow
+  const speedRef = useRef(1); // 1 = normal, 0.25 = hover slow
+  const targetSpeedRef = useRef(1); // alvo da interpolação
 
   // Raios responsivos
   const [radii, setRadii] = useState({ inner: 120, outer: 175 });
   useEffect(() => {
     function update() {
       const w = window.innerWidth;
-      if (w >= 1024) setRadii({ inner: 170, outer: 290 });
-      else if (w >= 768) setRadii({ inner: 140, outer: 240 });
-      else if (w >= 640) setRadii({ inner: 120, outer: 200 });
-      else setRadii({ inner: 90, outer: 160 });
+      if (w >= 1024) setRadii({ inner: 200, outer: 310 });
+      else if (w >= 768) setRadii({ inner: 170, outer: 260 });
+      else if (w >= 640) setRadii({ inner: 145, outer: 215 });
+      else setRadii({ inner: 115, outer: 175 });
     }
     update();
     window.addEventListener('resize', update);
@@ -78,6 +85,8 @@ function Home() {
     const baseSpeed = 0.0006;
 
     function animate() {
+      // Interpolação suave da velocidade (lerp)
+      speedRef.current += (targetSpeedRef.current - speedRef.current) * 0.04;
       timeRef.current += baseSpeed * speedRef.current;
       const t = timeRef.current;
       const container = orbitRef.current;
@@ -122,10 +131,10 @@ function Home() {
   }, [members, radii]);
 
   const handleOrbitEnter = useCallback(() => {
-    speedRef.current = 0.25;
+    targetSpeedRef.current = 0.15;
   }, []);
   const handleOrbitLeave = useCallback(() => {
-    speedRef.current = 1;
+    targetSpeedRef.current = 1;
   }, []);
 
   return (
@@ -168,7 +177,7 @@ function Home() {
         {/* Container da Órbita */}
         <div
           ref={orbitRef}
-          className="relative w-[320px] h-[240px] sm:w-[460px] sm:h-[320px] md:w-[640px] md:h-[460px] lg:w-[860px] lg:h-[600px] mb-6 md:mb-8"
+          className="relative w-[360px] h-[280px] sm:w-[480px] sm:h-[340px] md:w-[660px] md:h-[480px] lg:w-[880px] lg:h-[620px] mb-6 md:mb-8"
           onMouseEnter={handleOrbitEnter}
           onMouseLeave={handleOrbitLeave}
         >
@@ -329,7 +338,7 @@ function Home() {
 
       {/* Footer */}
       <footer className="py-5 text-sm text-gray-600 font-medium border-t border-gray-800/60 relative z-10">
-        © 2022–2025 Projeto Ohmega · UFMT Engenharia Elétrica
+        © 2022–{new Date().getFullYear()} Projeto Ohmega · UFMT Engenharia Elétrica
       </footer>
     </div>
   );
