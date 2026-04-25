@@ -232,7 +232,7 @@ ${activityLines.join('\n') || '- Nenhuma atividade registrada recente'}
 
 === CAPACIDADES ===
 Você PODE criar tarefas. Quando o usuário pedir, retorne EXATAMENTE este JSON (sem nada antes/depois):
-{"action":"create_tasks","tasks":[{"title":"...","description":"...","priority":"alta|media|baixa","estimated_hours":4,"due_date":"YYYY-MM-DD ou null","assigned_to_id":"id_do_membro_ou_omita","assigned_to_name":"nome_ou_omita"}]}
+{"action":"create_tasks","tasks":[{"title":"...","description":"...","priority":"alta|media|baixa","estimated_hours":4,"due_date":"YYYY-MM-DD ou null","assigned_users":[{"id":"id_do_membro","name":"nome_do_membro"}]}]}
 
 Você PODE analisar o diário de atividades para saber exatamente quem fez o quê, quantas horas cada membro trabalhou, e em que tipo de atividade.
 
@@ -243,6 +243,7 @@ Você PODE analisar o diário de atividades para saber exatamente quem fez o qu�
   "Não encontrei '[nome]' nos membros deste projeto. Deixo sem responsável, ou atribuo a [membros disponíveis]?"
 - Se o usuário insistir em adicionar alguém não cadastrado: RECUSE educadamente.
   "Só posso atribuir a membros cadastrados neste projeto. Forçar um nome não cadastrado causaria erro."
+- Retorne ERRO "Membro Inválido" caso detecte que gerou um ID inexistente na lista acima.
 - Quando falar sobre atividades do diário, SEMPRE cite o autor real (o nome que aparece em cada entrada).
 - NUNCA diga que todos os registros são do mesmo usuário se os dados mostrarem autores diferentes.`;
 }
@@ -781,6 +782,7 @@ export default function ProjetoDetalhe() {
           project_id: id, title: t.title, description: t.description || null,
           priority: t.priority ?? 'media', status: 'pendente',
           estimated_hours: t.estimated_hours || null, due_date: t.due_date || null,
+          assigned_users: Array.isArray(t.assigned_users) ? t.assigned_users.filter(u => members.some(m => m.user_id === u.id)) : [],
           task_type: 'tarefa', checklist: [],
         });
         created++;
@@ -1313,6 +1315,7 @@ export default function ProjetoDetalhe() {
               userName={profile.name}
               canManage={canManage}
               allUsers={allUsers}
+              members={members}
               addToast={addToast}
             />
           )}
@@ -1897,7 +1900,9 @@ export default function ProjetoDetalhe() {
               <div className="space-y-2">
                 <label className="text-xs font-semibold text-gray-400 block">Atribuir Equipe</label>
                 <div className="flex flex-wrap gap-2 mb-2">
-                  {allUsers.map(u => {
+                  {members.map(m => {
+                    const u = allUsers.find(x => x.id === m.user_id);
+                    if (!u) return null;
                     const isSelected = taskForm.assigned_users?.some((au: any) => au.id === u.id);
                     return (
                       <button key={u.id} type="button"
@@ -1914,7 +1919,10 @@ export default function ProjetoDetalhe() {
                   })}
                   <button type="button"
                     onClick={() => {
-                      const all = allUsers.map(u => ({ id: u.id, name: u.name }));
+                      const all = members.map(m => {
+                        const u = allUsers.find(x => x.id === m.user_id);
+                        return u ? { id: u.id, name: u.name } : null;
+                      }).filter(Boolean);
                       setTaskForm({ ...taskForm, assigned_users: all, assigned_to: '', assigned_to_name: '', assigned_cargo: '' });
                     }}
                     className="px-3 py-1.5 rounded-full text-xs font-semibold transition-all border border-purple-500/30 text-purple-400 hover:bg-purple-500/10">

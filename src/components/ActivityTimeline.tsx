@@ -42,10 +42,11 @@ interface Props {
   userName: string;
   canManage: boolean;
   allUsers: { id: string; name: string; avatar_url: string | null }[];
+  members: any[];
   addToast: (msg: string, type?: 'success' | 'error' | 'warning' | 'info') => void;
 }
 
-export default function ActivityTimeline({ projectId, userId, userName, canManage, allUsers, addToast }: Props) {
+export default function ActivityTimeline({ projectId, userId, userName, canManage, allUsers, members, addToast }: Props) {
   const [activities, setActivities] = useState<ProjectActivity[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -301,7 +302,9 @@ export default function ActivityTimeline({ projectId, userId, userName, canManag
             <div>
               <label className="text-xs text-gray-400 font-bold block mb-1">Participantes (Equipe Envolvida)</label>
               <div className="flex flex-wrap gap-2">
-                {allUsers.map(u => {
+                {members.map(m => {
+                  const u = allUsers.find(x => x.id === m.user_id);
+                  if (!u) return null;
                   const isSelected = form.participant_users?.some((pu: any) => pu.id === u.id);
                   return (
                     <button key={u.id} type="button"
@@ -318,7 +321,10 @@ export default function ActivityTimeline({ projectId, userId, userName, canManag
                 })}
                 <button type="button"
                   onClick={() => {
-                    const all = allUsers.map(u => ({ id: u.id, name: u.name }));
+                    const all = members.map(m => {
+                      const u = allUsers.find(x => x.id === m.user_id);
+                      return u ? { id: u.id, name: u.name } : null;
+                    }).filter(Boolean);
                     setForm({ ...form, participant_users: all });
                   }}
                   className="px-3 py-1.5 rounded-full text-xs font-semibold transition-all border border-purple-500/30 text-purple-400 hover:bg-purple-500/10">

@@ -49,7 +49,7 @@ REGRAS ANTI-ALUCINAÇÃO (INVIOLÁVEIS):
 FORMATO JSON (retorne SOMENTE o JSON, sem texto antes ou depois):
 {"action":"execute","items":[
   {"type":"create_project","title":"...","description":"...","status":"planejamento","priority":"media","project_type":"projeto|atividade|pesquisa|competicao"},
-  {"type":"create_task","project_id":"uuid_real_se_existir","project_title":"titulo_do_projeto","title":"...","description":"...","priority":"alta|media|baixa","assigned_to_id":"uuid_real_ou_omita","assigned_to_name":"nome_ou_omita","due_date":"YYYY-MM-DD"},
+  {"type":"create_task","project_id":"uuid_real_se_existir","project_title":"titulo_do_projeto","title":"...","description":"...","priority":"alta|media|baixa","assigned_users":[{"id":"uuid","name":"nome"}],"due_date":"YYYY-MM-DD"},
   {"type":"create_event","title":"...","event_date":"YYYY-MM-DD","event_type":"reuniao|prazo|lab|atividade|apresentacao|entrega_projeto|competicao|geral","start_time":"HH:MM","description":"..."},
   {"type":"create_comunicado","title":"...","body":"...","comunicado_type":"info|aviso|urgente"},
   {"type":"ask","questions":["Não encontrei '[nome]' na lista. Quem é? Opções: ... Ou deixo sem responsável?"]}
@@ -109,8 +109,7 @@ interface AIActionItem {
   // create_task
   project_id?: string;
   project_title?: string;
-  assigned_to_id?: string;
-  assigned_to_name?: string;
+  assigned_users?: {id: string, name: string}[];
   due_date?: string;
   // create_event
   event_date?: string;
@@ -404,15 +403,15 @@ export default function AIAssistantPanel() {
         continue;
       }
 
-      // Resolver assigned_to pelo nome se não tiver ID
-      let assignedId = item.assigned_to_id;
-      let assignedName = item.assigned_to_name;
-      if (assignedName && !assignedId) {
-        const found = allMembers.find(m =>
-          m.name.toLowerCase().includes(assignedName!.toLowerCase()) ||
-          assignedName!.toLowerCase().includes(m.name.toLowerCase().split(' ')[0])
-        );
-        if (found) { assignedId = found.id; assignedName = found.name; }
+      // Validar assigned_users contra os membros reais do projeto
+      let finalAssignedUsers: any[] = [];
+      let finalAssignedNames: string[] = [];
+      if (item.assigned_users && Array.isArray(item.assigned_users) && item.assigned_users.length > 0) {
+        const { data: projMembers } = await supabase.from('project_members').select('user_id').eq('project_id', resolvedProjectId);
+        if (projMembers) {
+          finalAssignedUsers = item.assigned_users.filter(u => projMembers.some(pm => pm.user_id === u.id));
+          finalAssignedNames = finalAssignedUsers.map(u => u.name);
+        }
       }
 
       const { error } = await supabase.from('project_tasks').insert({
@@ -421,13 +420,12 @@ export default function AIAssistantPanel() {
         description: item.description ?? '',
         priority: item.priority ?? 'media',
         status: 'pendente',
-        assigned_to: assignedId ?? null,
-        assigned_to_name: assignedName ?? null,
+        assigned_users: finalAssignedUsers,
         due_date: item.due_date ?? null,
         task_type: 'tarefa',
       });
       if (!error) {
-        const who = assignedName ? ` → ${assignedName}` : '';
+        const who = finalAssignedNames.length > 0 ? ` → ${finalAssignedNames.join(', ')}` : '';
         created.push(`Tarefa criada: "${item.title}"${who}`);
         await logAudit('Criou tarefa via IA', item.title, 'task');
       }
