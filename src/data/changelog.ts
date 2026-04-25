@@ -11,6 +11,15 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    id: 17,
+    version: '4.0',
+    date: '2026-04-24',
+    title: 'Ohmega v4.0 Lançado!',
+    description:
+      'Nova inteligência (GPT-4o) para relatórios, Diário de Atividades integrado e Horas estimadas calculadas automaticamente no projeto! A aba de membros também exibe as horas técnicas da equipe de forma individualizada.',
+    type: 'nova_funcao',
+  },
+  {
     id: 16,
     version: '3.3',
     date: '2026-04-01',

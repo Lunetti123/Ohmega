@@ -640,7 +640,7 @@ export default function ProjetoDetalhe() {
       await logAudit('Gerou relatório IA', title, 'project', id as string);
       await supabase.from('ai_usage').insert({
         user_id: profile.id, user_name: profile.name, action: 'report_relatorio',
-        tokens_input, tokens_output, model: 'gpt-4o-mini', context_type: 'project', context_id: id,
+        tokens_input, tokens_output, model: 'gpt-4o', context_type: 'project', context_id: id,
       });
       const { data: reps } = await supabase.from('project_ai_reports').select('*').eq('project_id', id).order('created_at', { ascending: false });
       if (reps) setReports(reps);
@@ -715,7 +715,7 @@ export default function ProjetoDetalhe() {
       await supabase.from('ai_messages').insert({ session_id: sessId, role: 'assistant', content });
       await supabase.from('ai_usage').insert({
         user_id: profile.id, user_name: profile.name, action: 'project_chat',
-        tokens_input, tokens_output, model: 'gpt-4o-mini', context_type: 'project_chat', context_id: id,
+        tokens_input, tokens_output, model: 'gpt-4o', context_type: 'project_chat', context_id: id,
       });
       await supabase.from('ai_sessions').update({ updated_at: new Date().toISOString() }).eq('id', sessId);
 

@@ -2,7 +2,7 @@
 // O frontend nunca vê a chave — envia apenas as mensagens ao proxy.
 import { supabase } from './supabase';
 
-const MODEL = 'gpt-4o-mini';
+const MODEL = 'gpt-4o';
 
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant';
