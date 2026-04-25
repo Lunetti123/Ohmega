@@ -782,7 +782,7 @@ export default function ProjetoDetalhe() {
           project_id: id, title: t.title, description: t.description || null,
           priority: t.priority ?? 'media', status: 'pendente',
           estimated_hours: t.estimated_hours || null, due_date: t.due_date || null,
-          assigned_users: Array.isArray(t.assigned_users) ? t.assigned_users.filter(u => members.some(m => m.user_id === u.id)) : [],
+          assigned_users: Array.isArray(t.assigned_users) ? t.assigned_users.filter((u: any) => members.some((m: any) => m.user_id === u.id)) : [],
           task_type: 'tarefa', checklist: [],
         });
         created++;
