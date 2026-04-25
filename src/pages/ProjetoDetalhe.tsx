@@ -145,7 +145,8 @@ function buildProjectReportContext(project: any, tasks: any[], members: any[], a
     .slice(0, 15)
     .map((a: any) => {
       const author = allUsers.find((u: any) => u.id === a.user_id)?.name ?? a.user_name ?? 'Desconhecido';
-      return `- [${new Date(a.activity_date + 'T12:00:00').toLocaleDateString('pt-BR')}] ${a.title} — por ${author} (${a.hours_spent}h, ${a.activity_type})`;
+      const participants = Array.isArray(a.participant_users) && a.participant_users.length > 0 ? a.participant_users.map((u: any) => u.name).join(', ') : author;
+      return `- [${new Date(a.activity_date + 'T12:00:00').toLocaleDateString('pt-BR')}] ${a.title} — por ${participants} (${a.hours_spent}h, ${a.activity_type})`;
     });
   return `
 === PROJETO ===
@@ -168,7 +169,10 @@ Concluídas: ${tasks.filter(t => t.status === 'concluida').length}
 Atrasadas: ${atrasadas.length}
 
 Lista:
-${tasks.map(t => `- [${t.status}] ${t.title} | ${t.priority ?? 'média'} | ${t.assigned_to_name ?? 'sem responsável'} | prazo: ${t.due_date ?? 'N/D'} | estimativa: ${t.estimated_hours ?? '?'}h`).join('\n') || 'Nenhuma tarefa'}
+${tasks.map(t => {
+  const assignees = Array.isArray(t.assigned_users) && t.assigned_users.length > 0 ? t.assigned_users.map((u: any) => u.name).join(', ') : (t.assigned_to_name ?? 'sem responsável');
+  return `- [${t.status}] ${t.title} | ${t.priority ?? 'média'} | ${assignees} | prazo: ${t.due_date ?? 'N/D'} | estimativa: ${t.estimated_hours ?? '?'}h`;
+}).join('\n') || 'Nenhuma tarefa'}
 
 === DIÁRIO DE ATIVIDADES (${activities.length} total · ${totalHoursLogged}h registradas) ===
 ${activityLines.join('\n') || 'Nenhuma atividade registrada'}
@@ -196,7 +200,8 @@ function buildProjectChatPrompt(project: any, tasks: any[], members: any[], file
     .slice(0, 15)
     .map((a: any) => {
       const author = allUsers.find((u: any) => u.id === a.user_id)?.name ?? a.user_name ?? 'Desconhecido';
-      return `- ${new Date(a.activity_date + 'T12:00:00').toLocaleDateString('pt-BR')}: "${a.title}" — por **${author}** (${a.hours_spent}h, tipo: ${a.activity_type})`;
+      const participants = Array.isArray(a.participant_users) && a.participant_users.length > 0 ? a.participant_users.map((u: any) => u.name).join(', ') : author;
+      return `- ${new Date(a.activity_date + 'T12:00:00').toLocaleDateString('pt-BR')}: "${a.title}" — por **${participants}** (${a.hours_spent}h, tipo: ${a.activity_type})`;
     });
 
   return `Você é o assistente técnico EXCLUSIVO do projeto "${project.title}" (${project.type}, status: ${project.status}).
@@ -217,7 +222,10 @@ Período: ${project.start_date ?? 'N/D'} → ${project.end_date ?? 'N/D'}
 Horas estimadas: ${(project.estimated_hours || 0)}h | Horas registradas pela equipe: ${totalHoursLogged}h
 
 === TAREFAS (${tasks.length} total · ${atrasadas.length} atrasada${atrasadas.length !== 1 ? 's' : ''}) ===
-${tasks.map((t: any) => `- [${t.status}] ${t.title} | ${t.priority ?? 'média'} | ${t.assigned_to_name ?? 'sem responsável'} | prazo: ${t.due_date ?? 'N/D'} | estimativa: ${t.estimated_hours ?? '?'}h`).join('\n') || '- Nenhuma tarefa'}
+${tasks.map((t: any) => {
+  const assignees = Array.isArray(t.assigned_users) && t.assigned_users.length > 0 ? t.assigned_users.map((u: any) => u.name).join(', ') : (t.assigned_to_name ?? 'sem responsável');
+  return `- [${t.status}] ${t.title} | ${t.priority ?? 'média'} | ${assignees} | prazo: ${t.due_date ?? 'N/D'} | estimativa: ${t.estimated_hours ?? '?'}h`;
+}).join('\n') || '- Nenhuma tarefa'}
 
 === DIÁRIO DE ATIVIDADES (${activities.length} registros · ${totalHoursLogged}h totais) ===
 ${activityLines.join('\n') || '- Nenhuma atividade registrada recente'}
@@ -296,6 +304,7 @@ export default function ProjetoDetalhe() {
   const [editTask, setEditTask] = useState<any>(null);
   const [taskForm, setTaskForm] = useState({
     title: '', description: '', priority: 'media', assigned_to: '', assigned_to_name: '',
+    assigned_users: [] as any[],
     estimated_hours: '', due_date: '', task_type: 'tarefa', assigned_cargo: '',
     checklist: [] as { id: string; text: string; done: boolean }[],
   });
@@ -435,6 +444,7 @@ export default function ProjetoDetalhe() {
   // ── Tasks ──────────────────────────────────────────────────
   const EMPTY_TASK_FORM = {
     title: '', description: '', priority: 'media', assigned_to: '', assigned_to_name: '',
+    assigned_users: [] as any[],
     estimated_hours: '', due_date: '', task_type: 'tarefa', assigned_cargo: '',
     checklist: [] as { id: string; text: string; done: boolean }[],
   };
@@ -453,6 +463,7 @@ export default function ProjetoDetalhe() {
       priority: task.priority ?? 'media',
       assigned_to: task.assigned_to ?? '',
       assigned_to_name: task.assigned_to_name ?? '',
+      assigned_users: Array.isArray(task.assigned_users) ? task.assigned_users : [],
       estimated_hours: task.estimated_hours ?? '',
       due_date: task.due_date ?? '',
       task_type: task.task_type ?? 'tarefa',
@@ -484,6 +495,7 @@ export default function ProjetoDetalhe() {
         priority: taskForm.priority,
         assigned_to: taskForm.assigned_to || null,
         assigned_to_name: (assignedUser?.name ?? taskForm.assigned_to_name) || null,
+        assigned_users: taskForm.assigned_users || [],
         assigned_cargo: taskForm.assigned_cargo || null,
         estimated_hours: taskForm.estimated_hours ? parseFloat(String(taskForm.estimated_hours)) : null,
         due_date: taskForm.due_date || null,
@@ -1059,7 +1071,7 @@ export default function ProjetoDetalhe() {
                         >{colTasks.length}</span>
                       </div>
                       {/* Cards */}
-                      <div className="flex-1 p-3 space-y-2.5 overflow-y-auto">
+                      <div className="flex-1 p-3 space-y-2.5 overflow-y-auto max-h-[65vh]">
                         {colTasks.map(task => {
                           const prio = PRIORITIES.find(p => p.key === task.priority);
                           const isOverdue = task.due_date && new Date(task.due_date) < new Date() && col.key !== 'concluida';
@@ -1126,23 +1138,40 @@ export default function ProjetoDetalhe() {
                                   </div>
                                 </div>
                               )}
-                              {/* Meta info */}
-                              <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2.5 items-center">
-                                {task.assigned_cargo && (
-                                  <span className="flex items-center gap-1 text-[10px] text-purple-400 font-semibold">
-                                    <Users className="w-3 h-3 flex-shrink-0" />{task.assigned_cargo}
-                                  </span>
-                                )}
-                                {task.assigned_to_name && (
-                                  <span className="flex items-center gap-1 text-[10px] text-gray-500">
-                                    <span className="w-4 h-4 rounded-full bg-gradient-to-tr from-ohmega-green to-emerald-600 flex items-center justify-center text-[8px] font-bold text-ohmega-dark flex-shrink-0 overflow-hidden">
-                                      {assignedUser?.avatar_url
-                                        ? <img src={assignedUser.avatar_url} alt={task.assigned_to_name} loading="lazy" className="w-full h-full object-cover rounded-full" />
-                                        : task.assigned_to_name.charAt(0).toUpperCase()}
+                                {/* Meta info */}
+                                <div className="flex flex-wrap gap-x-3 gap-y-2 mt-2.5 items-center">
+                                  {task.assigned_cargo && (
+                                    <span className="flex items-center gap-1 text-[10px] text-purple-400 font-semibold">
+                                      <Users className="w-3 h-3 flex-shrink-0" />{task.assigned_cargo}
                                     </span>
-                                    {task.assigned_to_name}
-                                  </span>
-                                )}
+                                  )}
+                                  {/* Renderização de Múltiplos Usuários */}
+                                  {(Array.isArray(task.assigned_users) && task.assigned_users.length > 0) ? (
+                                    <div className="flex items-center gap-1.5 text-[10px] text-gray-500">
+                                      <div className="flex -space-x-1.5">
+                                        {task.assigned_users.map((u: any, idx: number) => {
+                                          const fullUser = allUsers.find(x => x.id === u.id);
+                                          return (
+                                            <span key={u.id + idx} title={u.name} className="w-5 h-5 rounded-full bg-gradient-to-tr from-ohmega-green to-emerald-600 flex items-center justify-center text-[9px] font-bold text-ohmega-dark flex-shrink-0 overflow-hidden border border-[#0e0e0e]">
+                                              {fullUser?.avatar_url
+                                                ? <img src={fullUser.avatar_url} alt={u.name} loading="lazy" className="w-full h-full object-cover rounded-full" />
+                                                : u.name.charAt(0).toUpperCase()}
+                                            </span>
+                                          );
+                                        })}
+                                      </div>
+                                      <span className="truncate max-w-[120px]">{task.assigned_users.map((u: any) => u.name.split(' ')[0]).join(', ')}</span>
+                                    </div>
+                                  ) : task.assigned_to_name && (
+                                    <span className="flex items-center gap-1 text-[10px] text-gray-500">
+                                      <span className="w-4 h-4 rounded-full bg-gradient-to-tr from-ohmega-green to-emerald-600 flex items-center justify-center text-[8px] font-bold text-ohmega-dark flex-shrink-0 overflow-hidden">
+                                        {assignedUser?.avatar_url
+                                          ? <img src={assignedUser.avatar_url} alt={task.assigned_to_name} loading="lazy" className="w-full h-full object-cover rounded-full" />
+                                          : task.assigned_to_name.charAt(0).toUpperCase()}
+                                      </span>
+                                      {task.assigned_to_name}
+                                    </span>
+                                  )}
                                 {task.due_date && (
                                   <span className={`text-[10px] font-semibold ${isOverdue ? 'text-red-400' : 'text-gray-500'}`}>
                                     {isOverdue ? '⚠ ' : ''}
@@ -1866,18 +1895,38 @@ export default function ProjetoDetalhe() {
 
               {/* Responsável — por pessoa OU por cargo */}
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-gray-400 block">Atribuir a</label>
-                {/* Pessoa específica */}
-                <select value={taskForm.assigned_to} onChange={e => setTaskForm({ ...taskForm, assigned_to: e.target.value, assigned_cargo: e.target.value ? '' : taskForm.assigned_cargo })}
-                  className="w-full bg-[#121212] border border-gray-700 rounded-xl px-3 py-3 text-sm text-white focus:border-ohmega-green outline-none">
-                  <option value="">— Nenhuma pessoa específica —</option>
-                  {allUsers.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
-                </select>
+                <label className="text-xs font-semibold text-gray-400 block">Atribuir Equipe</label>
+                <div className="flex flex-wrap gap-2 mb-2">
+                  {allUsers.map(u => {
+                    const isSelected = taskForm.assigned_users?.some((au: any) => au.id === u.id);
+                    return (
+                      <button key={u.id} type="button"
+                        onClick={() => {
+                          let newArr = taskForm.assigned_users || [];
+                          if (isSelected) newArr = newArr.filter((au: any) => au.id !== u.id);
+                          else newArr = [...newArr, { id: u.id, name: u.name }];
+                          setTaskForm({ ...taskForm, assigned_users: newArr, assigned_to: '', assigned_to_name: '', assigned_cargo: '' });
+                        }}
+                        className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all border ${isSelected ? 'bg-ohmega-green/20 border-ohmega-green text-ohmega-green' : 'border-gray-800 text-gray-400 hover:border-gray-500'}`}>
+                        {u.name.split(' ')[0]}
+                      </button>
+                    )
+                  })}
+                  <button type="button"
+                    onClick={() => {
+                      const all = allUsers.map(u => ({ id: u.id, name: u.name }));
+                      setTaskForm({ ...taskForm, assigned_users: all, assigned_to: '', assigned_to_name: '', assigned_cargo: '' });
+                    }}
+                    className="px-3 py-1.5 rounded-full text-xs font-semibold transition-all border border-purple-500/30 text-purple-400 hover:bg-purple-500/10">
+                    Equipe Toda
+                  </button>
+                </div>
+
                 {/* OU por cargo */}
                 {teamRoles.length > 0 && (
                   <div>
-                    <p className="text-[10px] text-gray-600 text-center mb-1.5">— ou atribuir a um cargo (notifica todos com esse cargo) —</p>
-                    <select value={taskForm.assigned_cargo} onChange={e => setTaskForm({ ...taskForm, assigned_cargo: e.target.value, assigned_to: e.target.value ? '' : taskForm.assigned_to })}
+                    <p className="text-[10px] text-gray-600 text-center mb-1.5">— ou atribuir a um cargo (notifica todos) —</p>
+                    <select value={taskForm.assigned_cargo} onChange={e => setTaskForm({ ...taskForm, assigned_cargo: e.target.value, assigned_to: '', assigned_users: [] })}
                       className="w-full bg-[#121212] border border-gray-700 rounded-xl px-3 py-3 text-sm text-white focus:border-purple-500 outline-none">
                       <option value="">— Nenhum cargo —</option>
                       {teamRoles.map(r => <option key={r.id} value={r.name}>{r.name}{r.description ? ` · ${r.description}` : ''}</option>)}

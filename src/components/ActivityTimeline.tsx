@@ -23,6 +23,7 @@ export interface ProjectActivity {
   project_id: string;
   user_id: string;
   user_name: string | null;
+  participant_users: any[];
   title: string;
   content: string | null;
   activity_type: string;
@@ -62,6 +63,7 @@ export default function ActivityTimeline({ projectId, userId, userName, canManag
     hours_spent: '',
     activity_date: new Date().toISOString().split('T')[0],
     tags: '',
+    participant_users: [] as any[],
     photoFiles: [] as File[],
     photoPreview: [] as string[],
   };
@@ -115,6 +117,7 @@ export default function ActivityTimeline({ projectId, userId, userName, canManag
       project_id: projectId,
       user_id: userId,
       user_name: userName,
+      participant_users: form.participant_users || [],
       title: form.title.trim(),
       content: form.content.trim() || null,
       activity_type: form.activity_type,
@@ -182,6 +185,7 @@ export default function ActivityTimeline({ projectId, userId, userName, canManag
       activity_type: act.activity_type,
       hours_spent: act.hours_spent?.toString() || '',
       activity_date: act.activity_date,
+      participant_users: Array.isArray(act.participant_users) ? act.participant_users : [],
       tags: act.tags?.join(', ') || '',
       photoFiles: [],
       photoPreview: act.photos || [],
@@ -291,6 +295,36 @@ export default function ActivityTimeline({ projectId, userId, userName, canManag
                 placeholder="Ex: Reunião de alinhamento, Teste do servo motor..."
                 className="w-full bg-[#121212] border border-gray-700 rounded-xl px-4 py-2.5 text-sm focus:border-ohmega-green outline-none transition"
               />
+            </div>
+
+            {/* Equipe / Participantes */}
+            <div>
+              <label className="text-xs text-gray-400 font-bold block mb-1">Participantes (Equipe Envolvida)</label>
+              <div className="flex flex-wrap gap-2">
+                {allUsers.map(u => {
+                  const isSelected = form.participant_users?.some((pu: any) => pu.id === u.id);
+                  return (
+                    <button key={u.id} type="button"
+                      onClick={() => {
+                        let newArr = form.participant_users || [];
+                        if (isSelected) newArr = newArr.filter((pu: any) => pu.id !== u.id);
+                        else newArr = [...newArr, { id: u.id, name: u.name }];
+                        setForm({ ...form, participant_users: newArr });
+                      }}
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all border ${isSelected ? 'bg-ohmega-green/20 border-ohmega-green text-ohmega-green' : 'border-gray-800 text-gray-400 hover:border-gray-500'}`}>
+                      {u.name.split(' ')[0]}
+                    </button>
+                  )
+                })}
+                <button type="button"
+                  onClick={() => {
+                    const all = allUsers.map(u => ({ id: u.id, name: u.name }));
+                    setForm({ ...form, participant_users: all });
+                  }}
+                  className="px-3 py-1.5 rounded-full text-xs font-semibold transition-all border border-purple-500/30 text-purple-400 hover:bg-purple-500/10">
+                  Equipe Toda
+                </button>
+              </div>
             </div>
 
             {/* Tipo + Data + Horas */}
@@ -468,16 +502,34 @@ export default function ActivityTimeline({ projectId, userId, userName, canManag
                             <span className="font-bold text-sm text-white truncate">{act.title}</span>
                           </div>
                           <div className="flex items-center gap-3 mt-1 text-[10px] text-gray-500">
-                            {/* Avatar + nome */}
-                            <div className="flex items-center gap-1">
-                              <div className="w-4 h-4 rounded-full bg-gradient-to-tr from-ohmega-green to-emerald-600 flex items-center justify-center text-[7px] font-bold text-ohmega-dark overflow-hidden flex-shrink-0">
-                                {author?.avatar_url
-                                  ? <img src={author.avatar_url} alt="" className="w-full h-full object-cover" />
-                                  : (author?.name?.charAt(0) || act.user_name?.charAt(0) || '?').toUpperCase()
-                                }
+                            {/* Avatar + nome (Múltiplos ou único) */}
+                            {Array.isArray(act.participant_users) && act.participant_users.length > 0 ? (
+                              <div className="flex items-center gap-1">
+                                <div className="flex -space-x-1.5">
+                                  {act.participant_users.map((pu: any, idx: number) => {
+                                    const puFull = allUsers.find(x => x.id === pu.id);
+                                    return (
+                                      <span key={pu.id + idx} title={pu.name} className="w-4 h-4 rounded-full bg-gradient-to-tr from-ohmega-green to-emerald-600 flex items-center justify-center text-[7px] font-bold text-ohmega-dark flex-shrink-0 overflow-hidden border border-[#161616]">
+                                        {puFull?.avatar_url
+                                          ? <img src={puFull.avatar_url} alt={pu.name} className="w-full h-full object-cover rounded-full" />
+                                          : pu.name.charAt(0).toUpperCase()}
+                                      </span>
+                                    );
+                                  })}
+                                </div>
+                                <span className="font-semibold truncate max-w-[120px]">{act.participant_users.map((pu: any) => pu.name.split(' ')[0]).join(', ')}</span>
                               </div>
-                              <span className="font-semibold">{author?.name?.split(' ')[0] ?? act.user_name?.split(' ')[0] ?? 'Usuário'}</span>
-                            </div>
+                            ) : (
+                              <div className="flex items-center gap-1">
+                                <div className="w-4 h-4 rounded-full bg-gradient-to-tr from-ohmega-green to-emerald-600 flex items-center justify-center text-[7px] font-bold text-ohmega-dark overflow-hidden flex-shrink-0 border border-[#161616]">
+                                  {author?.avatar_url
+                                    ? <img src={author.avatar_url} alt="" className="w-full h-full object-cover" />
+                                    : (author?.name?.charAt(0) || act.user_name?.charAt(0) || '?').toUpperCase()
+                                  }
+                                </div>
+                                <span className="font-semibold">{author?.name?.split(' ')[0] ?? act.user_name?.split(' ')[0] ?? 'Usuário'}</span>
+                              </div>
+                            )}
                             {/* Tipo */}
                             <span style={{ color: typeInfo.color }}>{typeInfo.label}</span>
                             {/* Horas */}

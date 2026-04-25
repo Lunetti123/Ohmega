@@ -11,7 +11,7 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
-    id: 20,
+    id: 19,
     version: '4.1',
     date: '2026-04-25',
     title: 'IA Mais Inteligente nos Projetos',
@@ -20,22 +20,13 @@ export const changelog: ChangelogEntry[] = [
     type: 'melhoria',
   },
   {
-    id: 19,
+    id: 18,
     version: '4.1',
     date: '2026-04-25',
     title: 'Barra de Horas no Projeto',
     description:
       'O header do projeto agora mostra uma barra visual de progresso das horas registradas vs estimadas, em tempo real.',
     type: 'nova_funcao',
-  },
-  {
-    id: 18,
-    version: '4.1',
-    date: '2026-04-25',
-    title: 'Dados do Diferencial Corrigidos',
-    description:
-      'As 13 atividades reais do projeto Diferencial Eletrônico foram registradas com os autores corretos (Lucas, Wagner, Misael, Matheus). Total: 47h de trabalho documentado!',
-    type: 'correcao',
   },
   {
     id: 17,
