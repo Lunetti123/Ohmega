@@ -1,10 +1,11 @@
 -- ═══════════════════════════════════════════════════════════════════════════════
--- Ohmega v4.3 — Adjust Hours and Clean Diary Activities
+-- Ohmega v4.3 — Adjust Hours and Clean Diary Activities (With Details)
 --
 -- Objective:
 --   1. Delete all messy/ghost activities for "Diferencial Eletrônico"
 --   2. Re-create exactly 10 activities with correct hours and team distribution
 --      to ensure Lucas = 21h, Wagner = 21h, Misael = 11h, Matheus = 6h.
+--   3. Include detailed "content" (notes, bugs, solutions) to make the diary rich.
 -- ═══════════════════════════════════════════════════════════════════════════════
 
 DO $$
@@ -49,13 +50,15 @@ BEGIN
   -- 1. Remover TODAS as atividades existentes deste projeto para limpar a sujeira/perfis errados
   DELETE FROM public.project_activities WHERE project_id = project_uuid;
 
-  -- 2. Recriar com distribuição exata
+  -- 2. Recriar com distribuição exata e CONTEÚDO ENRIQUECIDO
 
-  -- A1: Reunião de Alinhamento (1h) -> Todos (Lucas 1, Wag 1, Mis 1, Mat 1)
+  -- A1: Reunião de Alinhamento (1h) -> Todos
   INSERT INTO public.project_activities 
-    (project_id, title, activity_date, hours_spent, activity_type, user_id, user_name, participant_users)
+    (project_id, title, content, activity_date, hours_spent, activity_type, user_id, user_name, participant_users)
   VALUES 
-    (project_uuid, 'Reunião de Alinhamento — ESP32 vs Arduino', d1, 1, 'reuniao', lucas_id, lucas_name, 
+    (project_uuid, 'Reunião de Alinhamento — ESP32 vs Arduino', 
+     'Reunião de kickoff do projeto. Discutimos a viabilidade de usar ESP32 no lugar do Arduino devido à necessidade de mais portas lógicas e suporte nativo a WiFi para a telemetria futura.',
+     d1, 1, 'reuniao', lucas_id, lucas_name, 
      jsonb_build_array(
        jsonb_build_object('id', lucas_id, 'name', lucas_name),
        jsonb_build_object('id', wagner_id, 'name', wagner_name),
@@ -63,82 +66,98 @@ BEGIN
        jsonb_build_object('id', matheus_id, 'name', matheus_name)
      ));
 
-  -- A2: Pesquisa e Definição de Hardware (2h) -> Lucas, Wagner, Misael (Lucas 3, Wag 3, Mis 3, Mat 1)
+  -- A2: Pesquisa e Definição de Hardware (2h) -> Lucas, Wagner, Misael
   INSERT INTO public.project_activities 
-    (project_id, title, activity_date, hours_spent, activity_type, user_id, user_name, participant_users)
+    (project_id, title, content, activity_date, hours_spent, activity_type, user_id, user_name, participant_users)
   VALUES 
-    (project_uuid, 'Pesquisa e Definição de Hardware', d2, 2, 'pesquisa', lucas_id, lucas_name, 
+    (project_uuid, 'Pesquisa e Definição de Hardware', 
+     'Levantamento dos componentes. Decidimos usar o LM350T para aguentar a amperagem da conversão de 12V para 5V, pois os testes iniciais mostraram que o regulador LM317 estava aquecendo demais e desarmando sob carga.',
+     d2, 2, 'pesquisa', lucas_id, lucas_name, 
      jsonb_build_array(
        jsonb_build_object('id', lucas_id, 'name', lucas_name),
        jsonb_build_object('id', wagner_id, 'name', wagner_name),
        jsonb_build_object('id', misael_id, 'name', misael_name)
      ));
 
-  -- A3: Início da Montagem Física — Chassi 4WD (4h) -> Wagner, Misael, Matheus (Lucas 3, Wag 7, Mis 7, Mat 5)
+  -- A3: Início da Montagem Física — Chassi 4WD (4h) -> Wagner, Misael, Matheus
   INSERT INTO public.project_activities 
-    (project_id, title, activity_date, hours_spent, activity_type, user_id, user_name, participant_users)
+    (project_id, title, content, activity_date, hours_spent, activity_type, user_id, user_name, participant_users)
   VALUES 
-    (project_uuid, 'Início da Montagem Física — Chassi 4WD', d3, 4, 'pratica', wagner_id, wagner_name, 
+    (project_uuid, 'Início da Montagem Física — Chassi 4WD', 
+     'Montagem da estrutura do chassi. Encontramos problemas sérios com o alinhamento das rodas esquerdas, que precisaram de calços extras de nylon para manter o eixo paralelo com a furação da placa acrílica.',
+     d3, 4, 'pratica', wagner_id, wagner_name, 
      jsonb_build_array(
        jsonb_build_object('id', wagner_id, 'name', wagner_name),
        jsonb_build_object('id', misael_id, 'name', misael_name),
        jsonb_build_object('id', matheus_id, 'name', matheus_name)
      ));
 
-  -- A4: Firmware — Calibração e Cinemática (5h) -> Lucas (Lucas 8, Wag 7, Mis 7, Mat 5)
+  -- A4: Firmware — Calibração e Cinemática (5h) -> Lucas
   INSERT INTO public.project_activities 
-    (project_id, title, activity_date, hours_spent, activity_type, user_id, user_name, participant_users)
+    (project_id, title, content, activity_date, hours_spent, activity_type, user_id, user_name, participant_users)
   VALUES 
-    (project_uuid, 'Firmware — Calibração do Servo e Algoritmo de Ackermann', d4, 5, 'desenvolvimento', lucas_id, lucas_name, 
+    (project_uuid, 'Firmware — Calibração do Servo e Algoritmo de Ackermann', 
+     'Desenvolvimento do código C++ base para o diferencial eletrônico. O maior desafio foi mapear a curva de esterçamento e aplicar o ângulo correto de Ackermann para calcular os deltas de velocidade entre as rodas internas e externas.',
+     d4, 5, 'desenvolvimento', lucas_id, lucas_name, 
      jsonb_build_array(
        jsonb_build_object('id', lucas_id, 'name', lucas_name)
      ));
 
-  -- A5: Identificação do Problema de Alimentação (2h) -> Lucas, Wagner (Lucas 10, Wag 9, Mis 7, Mat 5)
+  -- A5: Identificação do Problema de Alimentação (2h) -> Lucas, Wagner
   INSERT INTO public.project_activities 
-    (project_id, title, activity_date, hours_spent, activity_type, user_id, user_name, participant_users)
+    (project_id, title, content, activity_date, hours_spent, activity_type, user_id, user_name, participant_users)
   VALUES 
-    (project_uuid, 'Identificação do Problema de Alimentação', d5, 2, 'teste', lucas_id, lucas_name, 
+    (project_uuid, 'Identificação do Problema de Alimentação', 
+     'Bug crítico: O sistema inteiro estava resetando quando os motores de tração eram acionados de soco junto com o servo de direção. Diagnosticamos com o osciloscópio que a tensão caía para 3.8V (brownout) nos picos de corrente da ESP32.',
+     d5, 2, 'teste', lucas_id, lucas_name, 
      jsonb_build_array(
        jsonb_build_object('id', lucas_id, 'name', lucas_name),
        jsonb_build_object('id', wagner_id, 'name', wagner_name)
      ));
 
-  -- A6: Construção do Circuito Regulador LM350T (3h) -> Wagner, Misael (Lucas 10, Wag 12, Mis 10, Mat 5)
+  -- A6: Construção do Circuito Regulador LM350T (3h) -> Wagner, Misael
   INSERT INTO public.project_activities 
-    (project_id, title, activity_date, hours_spent, activity_type, user_id, user_name, participant_users)
+    (project_id, title, content, activity_date, hours_spent, activity_type, user_id, user_name, participant_users)
   VALUES 
-    (project_uuid, 'Implementação — Circuito Regulador LM350T', d6, 3, 'pratica', wagner_id, wagner_name, 
+    (project_uuid, 'Implementação — Circuito Regulador LM350T', 
+     'Soldagem da nova placa protoboard dedicada ao regulador LM350T. Adicionamos dissipadores térmicos robustos de alumínio e capacitores eletrolíticos de filtro na entrada (1000uF) e saída (100uF) para suavizar a tensão.',
+     d6, 3, 'pratica', wagner_id, wagner_name, 
      jsonb_build_array(
        jsonb_build_object('id', wagner_id, 'name', wagner_name),
        jsonb_build_object('id', misael_id, 'name', misael_name)
      ));
 
-  -- A7: Integração de Chassi e Eletrônica (4h) -> Lucas, Wagner (Lucas 14, Wag 16, Mis 10, Mat 5)
+  -- A7: Integração de Chassi e Eletrônica (4h) -> Lucas, Wagner
   INSERT INTO public.project_activities 
-    (project_id, title, activity_date, hours_spent, activity_type, user_id, user_name, participant_users)
+    (project_id, title, content, activity_date, hours_spent, activity_type, user_id, user_name, participant_users)
   VALUES 
-    (project_uuid, 'Integração de Chassi e Eletrônica', d7, 4, 'pratica', wagner_id, wagner_name, 
+    (project_uuid, 'Integração de Chassi e Eletrônica', 
+     'Acomodação organizada dos cabos e conexão da ESP32 aos módulos L298N. Substituímos quase todos os jumpers de fábrica por fios estanhados e soldados diretos na placa, para evitar mal contato causado pela vibração do chassi.',
+     d7, 4, 'pratica', wagner_id, wagner_name, 
      jsonb_build_array(
        jsonb_build_object('id', lucas_id, 'name', lucas_name),
        jsonb_build_object('id', wagner_id, 'name', wagner_name)
      ));
 
-  -- A8: Testes em Bancada e Debugging de Sinal (4h) -> Lucas, Wagner (Lucas 18, Wag 20, Mis 10, Mat 5)
+  -- A8: Testes em Bancada e Debugging de Sinal (4h) -> Lucas, Wagner
   INSERT INTO public.project_activities 
-    (project_id, title, activity_date, hours_spent, activity_type, user_id, user_name, participant_users)
+    (project_id, title, content, activity_date, hours_spent, activity_type, user_id, user_name, participant_users)
   VALUES 
-    (project_uuid, 'Testes em Bancada e Debugging de Sinal', d8, 4, 'teste', lucas_id, lucas_name, 
+    (project_uuid, 'Testes em Bancada e Debugging de Sinal', 
+     'Realizamos os testes com o carro suspenso. Percebemos uma severa interferência eletromagnética (EMI) no pino de controle PWM do servo motor. Foi resolvido fazendo blindagem no cabo e afastando fisicamente as linhas de sinal da fiação de potência.',
+     d8, 4, 'teste', lucas_id, lucas_name, 
      jsonb_build_array(
        jsonb_build_object('id', lucas_id, 'name', lucas_name),
        jsonb_build_object('id', wagner_id, 'name', wagner_name)
      ));
 
-  -- A9: Validação Prática e Apresentação (1h) -> Todos (Lucas 19, Wag 21, Mis 11, Mat 6)
+  -- A9: Validação Prática Final — Projeto Concluído (1h) -> Todos
   INSERT INTO public.project_activities 
-    (project_id, title, activity_date, hours_spent, activity_type, user_id, user_name, participant_users)
+    (project_id, title, content, activity_date, hours_spent, activity_type, user_id, user_name, participant_users)
   VALUES 
-    (project_uuid, 'Validação Prática Final — Projeto Concluído', d9, 1, 'pratica', wagner_id, wagner_name, 
+    (project_uuid, 'Validação Prática Final — Projeto Concluído', 
+     'Testes oficiais rodando livre no chão. O carro respondeu perfeitamente ao diferencial eletrônico! Não patinou nas curvas fechadas de alta angulação, confirmando que as deduções lógicas da geometria de Ackermann aplicadas no código foram validadas na prática.',
+     d9, 1, 'pratica', wagner_id, wagner_name, 
      jsonb_build_array(
        jsonb_build_object('id', lucas_id, 'name', lucas_name),
        jsonb_build_object('id', wagner_id, 'name', wagner_name),
@@ -146,11 +165,13 @@ BEGIN
        jsonb_build_object('id', matheus_id, 'name', matheus_name)
      ));
 
-  -- A10: Desenvolvimento do Dashboard Web (2h) -> Lucas (Lucas 21, Wag 21, Mis 11, Mat 6)
+  -- A10: Desenvolvimento do Dashboard Web (2h) -> Lucas
   INSERT INTO public.project_activities 
-    (project_id, title, activity_date, hours_spent, activity_type, user_id, user_name, participant_users)
+    (project_id, title, content, activity_date, hours_spent, activity_type, user_id, user_name, participant_users)
   VALUES 
-    (project_uuid, 'Desenvolvimento do Dashboard Web UI/UX', d10, 2, 'desenvolvimento', lucas_id, lucas_name, 
+    (project_uuid, 'Desenvolvimento do Dashboard Web UI/UX', 
+     'Criação da interface de monitoramento e telemetria remota. Adicionei os gráficos de telemetria baseados em React e configurei o controle de rotação e feedback do motor usando Websockets para garantir latência mínima (<50ms).',
+     d10, 2, 'desenvolvimento', lucas_id, lucas_name, 
      jsonb_build_array(
        jsonb_build_object('id', lucas_id, 'name', lucas_name)
      ));

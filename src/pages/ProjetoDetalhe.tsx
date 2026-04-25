@@ -900,7 +900,16 @@ export default function ProjetoDetalhe() {
   // Calculate computed aggregations
   const totalComputedHours = activities.reduce((acc, a) => acc + (a.hours_spent || 0), 0);
   const totalEstimatedHours = tasks.reduce((acc, t) => acc + (t.estimated_hours || 0), 0) + (project?.estimated_hours || 0);
-  const getComputedHoursByMember = (userId: string) => activities.filter(a => a.user_id === userId).reduce((acc, a) => acc + (a.hours_spent || 0), 0);
+  const getComputedHoursByMember = (userId: string) => {
+    return activities.reduce((acc, a) => {
+      if (Array.isArray(a.participant_users) && a.participant_users.length > 0) {
+        if (a.participant_users.some((p: any) => p.id === userId)) return acc + (a.hours_spent || 0);
+      } else if (a.user_id === userId) {
+        return acc + (a.hours_spent || 0);
+      }
+      return acc;
+    }, 0);
+  };
 
   // Tempo restante
   const daysRemaining = (() => {
