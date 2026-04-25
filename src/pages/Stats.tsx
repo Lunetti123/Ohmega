@@ -182,7 +182,7 @@ export default function Stats() {
             <BarChart3 className="w-3.5 h-3.5" />Sessões & Custo
           </h2>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-            <StatCard label="Custo estimado/mês"  value={`$${(Number(costUSD) / Math.max(totalTokens, 1) * tokensMonth).toFixed(4)}`} sub="USD (gpt-4o-mini)" color="text-yellow-400" bg="bg-yellow-500/10 border-yellow-500/20" icon={<DollarSign className="w-5 h-5 text-yellow-400" />} />
+            <StatCard label="Custo estimado/mês"  value={`$${(Number(costUSD) / Math.max(totalTokens, 1) * tokensMonth).toFixed(4)}`} sub="USD (gpt-4o)" color="text-yellow-400" bg="bg-yellow-500/10 border-yellow-500/20" icon={<DollarSign className="w-5 h-5 text-yellow-400" />} />
             <StatCard label="Custo total"          value={`$${costUSD}`}                          sub="USD estimado"      color="text-orange-400" bg="bg-orange-500/10 border-orange-500/20" icon={<DollarSign className="w-5 h-5 text-orange-400" />} />
             <StatCard label="Sessões iniciadas"    value={sessions.length}                        color="text-blue-400"   bg="bg-blue-500/10 border-blue-500/20"         icon={<MessageSquare className="w-5 h-5 text-blue-400" />} />
             <StatCard label="Sessões ativas (7d)"  value={sessionsActive7d}                       color="text-ohmega-green" bg="bg-ohmega-green/10 border-ohmega-green/20" icon={<Clock className="w-5 h-5 text-ohmega-green" />} />

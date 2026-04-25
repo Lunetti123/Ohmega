@@ -132,20 +132,33 @@ Mínimo 7 sugestões. Seja específico para os dados deste projeto.
 ${ctx}`;
 }
 
-function buildProjectReportContext(project: any, tasks: any[], members: any[]): string {
+function buildProjectReportContext(project: any, tasks: any[], members: any[], allUsers: any[] = [], activities: any[] = []): string {
   const atrasadas = tasks.filter(t => t.due_date && new Date(t.due_date) < new Date() && t.status !== 'concluida');
+  const resolvedMembers = members.map((m: any) => {
+    const u = allUsers.find((u: any) => u.id === m.user_id);
+    return `- ${u?.name ?? m.user_name ?? 'Sem nome'} (${m.role ?? 'membro'})`;
+  });
+  const totalHoursLogged = activities.reduce((s: number, a: any) => s + (a.hours_spent || 0), 0);
+  const totalEstimated = tasks.reduce((s: number, t: any) => s + (t.estimated_hours || 0), 0) + (project.estimated_hours || 0);
+  const activityLines = activities
+    .sort((a: any, b: any) => new Date(b.activity_date).getTime() - new Date(a.activity_date).getTime())
+    .slice(0, 15)
+    .map((a: any) => {
+      const author = allUsers.find((u: any) => u.id === a.user_id)?.name ?? a.user_name ?? 'Desconhecido';
+      return `- [${new Date(a.activity_date + 'T12:00:00').toLocaleDateString('pt-BR')}] ${a.title} — por ${author} (${a.hours_spent}h, ${a.activity_type})`;
+    });
   return `
 === PROJETO ===
 Título: ${project.title}
 Tipo: ${project.type} | Status: ${project.status} | Prioridade: ${project.priority ?? 'N/A'}
 Descrição: ${project.description ?? 'Sem descrição'}
-Criado por: ${project.created_by_name}
+Criado por: ${allUsers.find((u: any) => u.id === project.created_by)?.name ?? project.created_by_name ?? 'Administrador'}
 Período: ${project.start_date ?? 'N/D'} → ${project.end_date ?? 'N/D'}
-Horas estimadas: ${project.estimated_hours ?? 'N/D'}
+Horas estimadas: ${totalEstimated || 'N/D'} | Horas registradas: ${totalHoursLogged}
 ${project.reviewer_name ? `Revisor/Orientador: ${project.reviewer_name}` : ''}
 
 === EQUIPE (${members.length} membros) ===
-${members.map((m: any) => `- ${m.user_id} (${m.role})`).join('\n') || 'Nenhum membro'}
+${resolvedMembers.join('\n') || 'Nenhum membro'}
 
 === TAREFAS (${tasks.length} total) ===
 Pendentes: ${tasks.filter(t => t.status === 'pendente').length}
@@ -155,13 +168,20 @@ Concluídas: ${tasks.filter(t => t.status === 'concluida').length}
 Atrasadas: ${atrasadas.length}
 
 Lista:
-${tasks.map(t => `- [${t.status}] ${t.title} | ${t.priority ?? 'média'} | ${t.assigned_to_name ?? 'sem responsável'} | prazo: ${t.due_date ?? 'N/D'}`).join('\n') || 'Nenhuma tarefa'}
+${tasks.map(t => `- [${t.status}] ${t.title} | ${t.priority ?? 'média'} | ${t.assigned_to_name ?? 'sem responsável'} | prazo: ${t.due_date ?? 'N/D'} | estimativa: ${t.estimated_hours ?? '?'}h`).join('\n') || 'Nenhuma tarefa'}
+
+=== DIÁRIO DE ATIVIDADES (${activities.length} total · ${totalHoursLogged}h registradas) ===
+${activityLines.join('\n') || 'Nenhuma atividade registrada'}
 `;
 }
 
-function buildProjectChatPrompt(project: any, tasks: any[], members: any[], files: any[], activities: any[] = []): string {
+function buildProjectChatPrompt(project: any, tasks: any[], members: any[], files: any[], activities: any[] = [], allUsers: any[] = []): string {
   const memberList = members.length
-    ? members.map((m: any) => `- "${m.user_name}" (id: ${m.user_id}, cargo: ${m.role ?? 'membro'})`).join('\n')
+    ? members.map((m: any) => {
+        const u = allUsers.find((u: any) => u.id === m.user_id);
+        const name = u?.name ?? m.user_name ?? 'Sem nome';
+        return `- "${name}" (id: ${m.user_id}, cargo: ${m.role ?? 'membro'})`;
+      }).join('\n')
     : '- Nenhum membro cadastrado neste projeto';
 
   const fileList = files.length
@@ -169,9 +189,20 @@ function buildProjectChatPrompt(project: any, tasks: any[], members: any[], file
     : '- Nenhum arquivo anexado';
 
   const atrasadas = tasks.filter((t: any) => t.due_date && new Date(t.due_date) < new Date() && t.status !== 'concluida');
+  const totalHoursLogged = activities.reduce((s: number, a: any) => s + (a.hours_spent || 0), 0);
 
-  return `Você é o assistente EXCLUSIVO do projeto "${project.title}" (${project.type}, ${project.status}).
-Responda sempre em português brasileiro. Seja direto, útil e específico para este projeto.
+  const activityLines = activities
+    .sort((a: any, b: any) => new Date(b.activity_date).getTime() - new Date(a.activity_date).getTime())
+    .slice(0, 15)
+    .map((a: any) => {
+      const author = allUsers.find((u: any) => u.id === a.user_id)?.name ?? a.user_name ?? 'Desconhecido';
+      return `- ${new Date(a.activity_date + 'T12:00:00').toLocaleDateString('pt-BR')}: "${a.title}" — por **${author}** (${a.hours_spent}h, tipo: ${a.activity_type})`;
+    });
+
+  return `Você é o assistente técnico EXCLUSIVO do projeto "${project.title}" (${project.type}, status: ${project.status}).
+Este projeto pertence à equipe OHMEGA, de Engenharia Elétrica da UFMT.
+Responda sempre em português brasileiro. Seja direto, técnico e específico para este projeto.
+Você tem acesso a TODOS os dados do projeto abaixo — use-os para gerar análises precisas.
 
 === MEMBROS DESTE PROJETO (use estes IDs ao atribuir tarefas) ===
 ${memberList}
@@ -181,21 +212,21 @@ ${fileList}
 
 === DADOS DO PROJETO ===
 Descrição: ${project.description ?? 'Sem descrição'}
-Criado por: ${project.created_by_name}${project.reviewer_name ? ` | Revisor: ${project.reviewer_name}` : ''}
+Criado por: ${allUsers.find((u: any) => u.id === project.created_by)?.name ?? project.created_by_name ?? 'Administrador'}${project.reviewer_name ? ` | Revisor: ${project.reviewer_name}` : ''}
 Período: ${project.start_date ?? 'N/D'} → ${project.end_date ?? 'N/D'}
+Horas estimadas: ${(project.estimated_hours || 0)}h | Horas registradas pela equipe: ${totalHoursLogged}h
 
 === TAREFAS (${tasks.length} total · ${atrasadas.length} atrasada${atrasadas.length !== 1 ? 's' : ''}) ===
-=== TAREFAS (${tasks.length} total · ${atrasadas.length} atrasada${atrasadas.length !== 1 ? 's' : ''}) ===
-${tasks.map((t: any) => `- [${t.status}] ${t.title} | ${t.priority ?? 'média'} | ${t.assigned_to_name ?? 'sem responsável'} | prazo: ${t.due_date ?? 'N/D'}`).join('\n') || '- Nenhuma tarefa'}
+${tasks.map((t: any) => `- [${t.status}] ${t.title} | ${t.priority ?? 'média'} | ${t.assigned_to_name ?? 'sem responsável'} | prazo: ${t.due_date ?? 'N/D'} | estimativa: ${t.estimated_hours ?? '?'}h`).join('\n') || '- Nenhuma tarefa'}
 
-=== ÚLTIMAS ATIVIDADES NO DIÁRIO ===
-${activities.length ? activities.map((a: any) => `- ${new Date(a.activity_date + 'T12:00:00').toLocaleDateString('pt-BR')}: ${a.title} (${a.hours_spent}h, tipo: ${a.activity_type})`).join('\n') : '- Nenhuma atividade registrada recente'}
+=== DIÁRIO DE ATIVIDADES (${activities.length} registros · ${totalHoursLogged}h totais) ===
+${activityLines.join('\n') || '- Nenhuma atividade registrada recente'}
 
 === CAPACIDADES ===
 Você PODE criar tarefas. Quando o usuário pedir, retorne EXATAMENTE este JSON (sem nada antes/depois):
 {"action":"create_tasks","tasks":[{"title":"...","description":"...","priority":"alta|media|baixa","estimated_hours":4,"due_date":"YYYY-MM-DD ou null","assigned_to_id":"id_do_membro_ou_omita","assigned_to_name":"nome_ou_omita"}]}
 
-Você PODE usar arquivos. Se o usuário pedir "use o arquivo X", diga que conhece o arquivo e peça para ele colar o conteúdo no chat para você processar.
+Você PODE analisar o diário de atividades para saber exatamente quem fez o quê, quantas horas cada membro trabalhou, e em que tipo de atividade.
 
 === REGRAS ANTI-ALUCINAÇÃO (INVIOLÁVEIS) ===
 - NUNCA confirme que criou uma tarefa antes de retornar o JSON — é o usuário quem confirma.
@@ -203,7 +234,9 @@ Você PODE usar arquivos. Se o usuário pedir "use o arquivo X", diga que conhec
 - Se o usuário mencionar um nome que NÃO estiver na lista de membros, PERGUNTE:
   "Não encontrei '[nome]' nos membros deste projeto. Deixo sem responsável, ou atribuo a [membros disponíveis]?"
 - Se o usuário insistir em adicionar alguém não cadastrado: RECUSE educadamente.
-  "Só posso atribuir a membros cadastrados neste projeto. Forçar um nome não cadastrado causaria erro."`;
+  "Só posso atribuir a membros cadastrados neste projeto. Forçar um nome não cadastrado causaria erro."
+- Quando falar sobre atividades do diário, SEMPRE cite o autor real (o nome que aparece em cada entrada).
+- NUNCA diga que todos os registros são do mesmo usuário se os dados mostrarem autores diferentes.`;
 }
 
 // Componente fora do componente principal para evitar recriação a cada render
@@ -618,7 +651,7 @@ export default function ProjetoDetalhe() {
     setCurrentReport(null);
     setShowBrutal(false);
     try {
-      const ctx = buildProjectReportContext(project, tasks, members);
+      const ctx = buildProjectReportContext(project, tasks, members, allUsers, activities);
       const systemPrompt = buildConfiguredReportPrompt(repConfig, ctx);
       const { content, tokens_input, tokens_output } = await chatCompletionWithHistory([
         { role: 'system', content: systemPrompt },
@@ -704,8 +737,8 @@ export default function ProjetoDetalhe() {
     setProjChatMsgs(msgs);
 
     try {
-      const { data: acts } = await supabase.from('project_activities').select('title, activity_type, activity_date, hours_spent').eq('project_id', id).order('activity_date', { ascending: false }).limit(10);
-      const sysPrompt = buildProjectChatPrompt(project, tasks, members, files, acts ?? []);
+      const { data: acts } = await supabase.from('project_activities').select('*').eq('project_id', id).order('activity_date', { ascending: false }).limit(15);
+      const sysPrompt = buildProjectChatPrompt(project, tasks, members, files, acts ?? [], allUsers);
       const history: ChatMessage[] = [
         { role: 'system', content: sysPrompt },
         ...msgs.slice(-12).map((m: any) => ({ role: m.role as 'user' | 'assistant', content: m.content })),
@@ -762,7 +795,7 @@ export default function ProjetoDetalhe() {
     setGeneratingSug(true);
     setCurrentReport(null);
     try {
-      const ctx = buildProjectReportContext(project, tasks, members);
+      const ctx = buildProjectReportContext(project, tasks, members, allUsers, activities);
       const systemPrompt = buildSuggestionPrompt(sugCategory, sugLevel, ctx);
       const { content, tokens_input, tokens_output } = await chatCompletionWithHistory([
         { role: 'system', content: systemPrompt },
@@ -787,7 +820,7 @@ export default function ProjetoDetalhe() {
       await logAudit('Gerou sugestões IA', title, 'project', id as string);
       await supabase.from('ai_usage').insert({
         user_id: profile.id, user_name: profile.name, action: `suggest_${sugCategory}`,
-        tokens_input, tokens_output, model: 'gpt-4o-mini', context_type: 'project', context_id: id,
+        tokens_input, tokens_output, model: 'gpt-4o', context_type: 'project', context_id: id,
       });
       const { data: reps } = await supabase.from('project_ai_reports').select('*').eq('project_id', id).order('created_at', { ascending: false });
       if (reps) setReports(reps);
@@ -931,7 +964,7 @@ export default function ProjetoDetalhe() {
                     onClick={() => setEditingStatus(p => !p)}
                     className="flex items-center gap-2 px-4 py-2 rounded-xl border border-gray-700 text-sm font-bold hover:border-gray-500 transition active:scale-95 capitalize"
                   >
-                    <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: project?.status === 'ativo' ? '#00FFA3' : project?.status === 'pausado' ? '#FBBF24' : project?.status === 'concluido' ? '#60A5FA' : '#F87171' }} />
+                    <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: project?.status === 'ativo' ? '#00FFA3' : project?.status === 'andamento' ? '#00FFA3' : project?.status === 'pausado' ? '#FBBF24' : project?.status === 'concluido' ? '#60A5FA' : '#F87171' }} />
                     {project?.status ?? 'ativo'} <ChevronDown className="w-3 h-3" />
                   </button>
                   {editingStatus && (
@@ -950,21 +983,32 @@ export default function ProjetoDetalhe() {
               </div>
 
               {/* Progresso + métricas */}
-              <div className="mt-5 pt-5 border-t border-gray-800 grid grid-cols-3 gap-4">
-                <div className="col-span-3 md:col-span-1 flex flex-col gap-1.5">
+              <div className="mt-5 pt-5 border-t border-gray-800 grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div className="flex flex-col gap-1.5">
                   <div className="flex justify-between text-xs text-gray-500">
-                    <span>{completedTasks}/{tasks.length} tarefas concluídas</span>
+                    <span>{completedTasks}/{tasks.length} tarefas</span>
                     <span className="font-bold" style={{ color: project?.cover_color ?? '#00FFA3' }}>{pct}%</span>
                   </div>
                   <div className="w-full bg-gray-800 rounded-full h-2">
                     <div className="h-2 rounded-full transition-all duration-700" style={{ width: `${pct}%`, backgroundColor: project?.cover_color ?? '#00FFA3' }} />
                   </div>
                 </div>
-                <div className="hidden md:flex items-center gap-2 text-xs text-gray-500">
+                {totalEstimatedHours > 0 && (
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex justify-between text-xs text-gray-500">
+                      <span><Clock className="w-3 h-3 inline mr-1" />{totalComputedHours}h / {totalEstimatedHours}h</span>
+                      <span className="font-bold text-purple-400">{Math.min(100, Math.round((totalComputedHours / totalEstimatedHours) * 100))}%</span>
+                    </div>
+                    <div className="w-full bg-gray-800 rounded-full h-2">
+                      <div className="h-2 rounded-full transition-all duration-700 bg-purple-500" style={{ width: `${Math.min(100, Math.round((totalComputedHours / totalEstimatedHours) * 100))}%` }} />
+                    </div>
+                  </div>
+                )}
+                <div className="flex items-center gap-2 text-xs text-gray-500">
                   <CheckSquare className="w-3.5 h-3.5" />
                   <span>{tasks.filter(t => t.status === 'em_andamento').length} em andamento</span>
                 </div>
-                <div className="hidden md:flex items-center gap-2 text-xs text-gray-500">
+                <div className="flex items-center gap-2 text-xs text-gray-500">
                   <Users className="w-3.5 h-3.5" />
                   <span>{members.length} membro{members.length !== 1 ? 's' : ''}</span>
                 </div>

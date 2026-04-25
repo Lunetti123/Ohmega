@@ -555,7 +555,7 @@ export default function AIAssistantPanel() {
         action: isGroup ? 'group_chat' : (executeResponse ? 'execute_actions' : 'chat'),
         tokens_input,
         tokens_output,
-        model: 'gpt-4o-mini',
+        model: 'gpt-4o',
         context_type: ctxType,
         context_id: session?.context_id ?? null,
       });

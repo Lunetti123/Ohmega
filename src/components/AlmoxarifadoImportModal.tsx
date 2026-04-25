@@ -67,7 +67,7 @@ REGRAS:
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
         body: JSON.stringify({
-          model: 'gpt-4o-mini',
+          model: 'gpt-4o',
           messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: text }],
           temperature: 0.1
         })
