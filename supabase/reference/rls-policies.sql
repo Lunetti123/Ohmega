@@ -1,3 +1,10 @@
+-- ═══════════════════════════════════════════════════════════════════════════════
+-- OBSOLETO desde 02/12/2026. Não use este arquivo como fonte da verdade.
+-- O schema e as políticas reais de produção estão em supabase/migrations/: a baseline
+-- 20261201000000 e o hotfix 20261202080000. Este arquivo não bate com produção: das 35
+-- políticas daqui, 33 existiam e as de users tinham outra definição. Fica só como histórico.
+-- ═══════════════════════════════════════════════════════════════════════════════
+
 -- ═══════════════════════════════════════════════════════════════════
 -- RLS (Row Level Security) — Ohmega
 -- Execute este SQL no Supabase > SQL Editor

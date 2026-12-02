@@ -37,8 +37,9 @@ Idioma da interface, dos comentários e dos commits: português do Brasil.
 - Dados reais (e-mails, nomes) nunca em migration nem seed.
 - Tabela nova: RLS ligada, uma política por operação, `TO authenticated`, `(select auth.uid())`,
   `WITH CHECK` em INSERT e UPDATE, e teste.
-- `supabase/reference/rls-policies.sql` é o retrato das políticas aplicadas à mão. A baseline de
-  migrations ainda não existe.
+- A baseline de migrations existe: `20261201000000_baseline_producao.sql` é o schema de produção de 02/12/2026, e o
+  hotfix de `users` vem logo depois dela. `supabase/reference/rls-policies.sql` é obsoleto (não bate com produção).
+  Como testar migration no Supabase local e conferir produção contra as migrations: `supabase/README.md`.
 
 ## Código
 
