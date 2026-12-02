@@ -11,13 +11,12 @@ import ToastContainer, { useToast } from '../components/Toast';
 import ConfirmModal from '../components/ConfirmModal';
 import ConfirmDeleteWithInput from '../components/ConfirmDeleteWithInput';
 import TeamRoleModal from '../components/TeamRoleModal';
-import { useAI } from '../lib/AIContext';
 import { equipeSchema, getFirstZodError } from '../lib/schemas';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import {
   Users, Search, Shield, CalendarDays, Mail, Menu,
-  Plus, X, Trash2, ChevronDown, ChevronRight, Layers, Briefcase, Sparkles, Download, FileText,
+  Plus, X, Trash2, ChevronDown, ChevronRight, Layers, Briefcase, Download, FileText,
 } from 'lucide-react';
 
 const ROLES = [
@@ -119,16 +118,6 @@ export default function Membros() {
 
   // secretario pode aprovar/promover membros aguardando, mas não rebaixar quem já tem acesso
   const canEditRoles = ['admin', 'developer', 'professora', 'secretario'].includes(profile?.role ?? '');
-  const { openPanel, pendingFormFill, clearFormFill } = useAI();
-
-  // Form-fill via IA para Nova Equipe
-  useEffect(() => {
-    if (pendingFormFill?.formId === 'new_team' && showTeamModal) {
-      setTeamForm(prev => ({ ...prev, ...pendingFormFill.fields }));
-      clearFormFill();
-      addToast('Campos preenchidos pela IA! ⚡');
-    }
-  }, [pendingFormFill, showTeamModal, clearFormFill, addToast]);
   const canDeleteTeam = (team: any) =>
     profile?.role === 'professora' || profile?.role === 'developer' || team.created_by === profile?.id;
   const canCreateRoles = ['developer', 'professora', 'secretario'].includes(profile?.role);
@@ -642,12 +631,6 @@ export default function Membros() {
                   ))}
                 </div>
               </div>
-
-              <button type="button"
-                onClick={() => openPanel('form_team', undefined, { formId: 'new_team' })}
-                className="w-full flex items-center justify-center gap-1.5 py-2 text-xs text-ohmega-green hover:text-emerald-300 border border-ohmega-green/20 rounded-xl hover:bg-ohmega-green/5 transition">
-                <Sparkles className="w-3.5 h-3.5" />Ω Ajuda da IA para preencher
-              </button>
 
               <button onClick={handleCreateTeam} disabled={savingTeam || !teamForm.name.trim()}
                 className="w-full bg-ohmega-green text-ohmega-dark py-3 rounded-xl font-bold hover:bg-emerald-400 transition-all disabled:opacity-50 active:scale-[0.98]">

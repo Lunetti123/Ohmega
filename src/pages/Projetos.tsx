@@ -11,10 +11,9 @@ import Sidebar from '../components/Sidebar';
 import AuthErrorScreen from '../components/AuthErrorScreen';
 import ToastContainer, { useToast } from '../components/Toast';
 import ConfirmModal from '../components/ConfirmModal';
-import { useAI } from '../lib/AIContext';
 import {
   FolderKanban, Plus, X, Search, Trash2, ChevronRight,
-  Clock, Calendar, Sparkles, LayoutGrid, List, Menu,
+  Clock, Calendar, LayoutGrid, List, Menu,
   Pencil, Copy, UserCheck, ArrowLeft, FileText,
 } from 'lucide-react';
 import jsPDF from 'jspdf';
@@ -83,16 +82,6 @@ export default function Projetos() {
     (localStorage.getItem('projetos_view') as 'grid' | 'list') ?? 'grid'
   );
   const [sortBy, setSortBy] = useState(() => localStorage.getItem('projetos_sort') ?? 'recent');
-  const { openPanel, pendingFormFill, clearFormFill } = useAI();
-
-  useEffect(() => {
-    if (pendingFormFill?.formId === 'new_project' && showModal && formStep === 1) {
-      setForm(prev => ({ ...prev, ...pendingFormFill.fields }));
-      clearFormFill();
-      addToast('Campos preenchidos pela IA! ⚡');
-    }
-  }, [pendingFormFill, showModal, formStep, clearFormFill, addToast]);
-
   const fetchAll = useCallback(async () => {
     const authResult = await authenticateSession({ blockPublic: true });
     if (authResult.status !== 'ok') {
@@ -803,11 +792,6 @@ export default function Projetos() {
                 <div className="p-6">
                   {renderFormFields(form, setForm)}
                   <div className="mt-5 space-y-3">
-                    <button type="button"
-                      onClick={() => openPanel('form_project', undefined, { formId: 'new_project' })}
-                      className="w-full flex items-center justify-center gap-1.5 py-2 text-xs text-ohmega-green hover:text-emerald-300 border border-ohmega-green/20 rounded-xl hover:bg-ohmega-green/5 transition">
-                      <Sparkles className="w-3.5 h-3.5" />Ω Ajuda da IA para preencher
-                    </button>
                     <button onClick={handleCreate} disabled={saving || !form.title}
                       className="w-full py-3 rounded-xl font-bold text-base text-white transition-all disabled:opacity-50 active:scale-[0.98] hover:brightness-110"
                       style={{ backgroundColor: getTypeCfg(form.type).color }}>

@@ -1,11 +1,8 @@
 import { useEffect, useState, lazy, Suspense } from 'react';
 import { Routes, Route, useNavigate } from 'react-router-dom';
-import { AIProvider } from './lib/AIContext';
 import { supabase } from './lib/supabase';
 import { useProfileStore } from './stores/useProfileStore';
 import ErrorBoundary from './components/ErrorBoundary';
-import AIAssistantPanel from './components/AIAssistantPanel';
-import AIFloatingButton from './components/AIFloatingButton';
 import CommandPalette from './components/CommandPalette';
 
 // Páginas carregadas apenas quando acessadas (lazy loading)
@@ -22,7 +19,6 @@ const Horas = lazy(() => import('./pages/Horas'));
 const Almoxarifado = lazy(() => import('./pages/Almoxarifado'));
 const Projetos = lazy(() => import('./pages/Projetos'));
 const ProjetoDetalhe = lazy(() => import('./pages/ProjetoDetalhe'));
-const Stats = lazy(() => import('./pages/Stats'));
 const Atualizacoes = lazy(() => import('./pages/Atualizacoes'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
@@ -83,7 +79,6 @@ function App() {
 
   return (
     <ErrorBoundary>
-      <AIProvider>
         <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
         <Suspense fallback={<PageLoader />}>
           <Routes>
@@ -100,14 +95,10 @@ function App() {
             <Route path="/horas" element={<Horas />} />
             <Route path="/projetos" element={<Projetos />} />
             <Route path="/projetos/:id" element={<ProjetoDetalhe />} />
-            <Route path="/stats" element={<Stats />} />
             <Route path="/atualizacoes" element={<Atualizacoes />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>
-        <AIAssistantPanel />
-        <AIFloatingButton />
-      </AIProvider>
     </ErrorBoundary>
   );
 }

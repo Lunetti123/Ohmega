@@ -264,7 +264,7 @@ export default function Horas() {
                               {log.projects?.title || 'Geral'}
                             </td>
                             <td className="px-4 py-3 text-gray-400 text-xs truncate max-w-xs md:max-w-md relative group">
-                              {log.auto_estimated && <span className="inline-block w-2 h-2 rounded-full bg-yellow-400 mr-2" title="Estimativa Automática da IA" />}
+                              {log.auto_estimated && <span className="inline-block w-2 h-2 rounded-full bg-yellow-400 mr-2" title="Estimativa automática" />}
                               {log.description}
                             </td>
                           </tr>

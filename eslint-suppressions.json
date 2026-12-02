@@ -1,17 +1,7 @@
 {
-  "src/components/AIAssistantPanel.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 25
-    }
-  },
   "src/components/ActivityTimeline.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 8
-    }
-  },
-  "src/components/AlmoxarifadoImportModal.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 5
     }
   },
   "src/components/ConfirmDeleteWithInput.tsx": {
@@ -37,19 +27,6 @@
   "src/hooks/useSupabaseCRUD.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 4
-    }
-  },
-  "src/lib/AIContext.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 3
-    },
-    "react-refresh/only-export-components": {
-      "count": 1
-    }
-  },
-  "src/lib/openai.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 9
     }
   },
   "src/pages/Agenda.tsx": {
@@ -108,17 +85,12 @@
   },
   "src/pages/ProjetoDetalhe.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 93
+      "count": 40
     }
   },
   "src/pages/Projetos.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 12
-    }
-  },
-  "src/pages/Stats.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 4
     }
   },
   "src/stores/useNotificationStore.ts": {
@@ -129,11 +101,6 @@
   "src/sw.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 3
-    }
-  },
-  "supabase/functions/openai-proxy/index.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
     }
   }
 }

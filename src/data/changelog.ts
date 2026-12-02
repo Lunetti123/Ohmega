@@ -11,6 +11,15 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    id: 20,
+    version: '4.2',
+    date: '2026-12-01',
+    title: 'Assistente de IA removido',
+    description:
+      'O assistente de IA saiu do sistema para a equipe focar nas funções do dia a dia. A importação de itens do almoxarifado agora lê planilhas CSV e Excel com um modelo, e o painel mostra a atividade do dia.',
+    type: 'melhoria',
+  },
+  {
     id: 19,
     version: '4.1',
     date: '2026-04-25',

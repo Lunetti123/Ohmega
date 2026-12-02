@@ -11,7 +11,7 @@ import AuthErrorScreen from '../components/AuthErrorScreen';
 import ToastContainer, { useToast } from '../components/Toast';
 import ConfirmModal from '../components/ConfirmModal';
 import AlmoxarifadoImportModal from '../components/AlmoxarifadoImportModal';
-import { Archive, Plus, Search, X, Trash2, Edit2, MapPin, Hash, AlertTriangle, Download, FileText, Menu, Sparkles, Hand, HandHeart, Loader2, UploadCloud } from 'lucide-react';
+import { Archive, Plus, Search, X, Trash2, Edit2, MapPin, Hash, AlertTriangle, Download, FileText, Menu, FileSpreadsheet, Hand, HandHeart, Loader2, UploadCloud } from 'lucide-react';
 import { inventarioSchema, getFirstZodError } from '../lib/schemas';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -283,7 +283,7 @@ export default function Almoxarifado() {
                 <>
                   <button onClick={() => setShowImportModal(true)} aria-label="Importar Planilha"
                     className="flex items-center gap-2 bg-gradient-to-r from-purple-600/20 to-blue-600/20 border border-purple-500/30 text-white px-4 py-2.5 rounded-xl font-bold hover:border-purple-400/50 transition-all text-sm active:scale-95">
-                    <Sparkles className="w-4 h-4 text-purple-400" />Importar Planilha
+                    <FileSpreadsheet className="w-4 h-4 text-ohmega-green" />Importar Planilha
                   </button>
                   <button onClick={() => { setEditItem(null); setForm({ ...EMPTY }); setShowModal(true); }} aria-label="Adicionar Item"
                     className="flex items-center gap-2 bg-ohmega-green text-ohmega-dark px-5 py-2.5 rounded-xl font-bold hover:bg-emerald-400 transition-all text-sm shadow-xl hover:shadow-ohmega-green/20 active:scale-[0.98]">

@@ -2,16 +2,17 @@ import { useNavigate } from 'react-router-dom';
 import { useEffect, memo } from 'react';
 import {
   Calendar as CalendarIcon, Users, LogOut, Activity,
-  FolderKanban, Menu, BarChart3, Megaphone, Archive, TrendingUp, Sparkles,
+  FolderKanban, Menu, BarChart3, Megaphone, Archive, Sparkles,
   User as UserIcon, Clock
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { signOutClean } from '../lib/auth';
 import { useNotificationStore } from '../stores/useNotificationStore';
+import { changelog } from '../data/changelog';
 
 export type ActivePage =
   | 'dashboard' | 'comunicados' | 'agenda' | 'almoxarifado' | 'horas'
-  | 'pecas' | 'auditoria' | 'membros' | 'profile' | 'stats' | 'atualizacoes';
+  | 'pecas' | 'auditoria' | 'membros' | 'profile' | 'atualizacoes';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -166,9 +167,6 @@ export default function Sidebar({ isOpen, onToggle, active, profile, comunicados
           {canManageMembers && (
             <NavItem icon={<Users />} text="Gerir Equipe" isOpen={isOpen} active={active === 'membros'} onClick={() => goTo('/membros')} />
           )}
-          {profile?.role === 'developer' && (
-            <NavItem icon={<TrendingUp />} text="Stats IA" isOpen={isOpen} active={active === 'stats'} onClick={() => goTo('/stats')} />
-          )}
           <NavItem icon={<Sparkles />} text="Atualizações" isOpen={isOpen} active={active === 'atualizacoes'} onClick={() => goTo('/atualizacoes')} badge={unseenUpdates} />
         </nav>
 
@@ -198,7 +196,7 @@ export default function Sidebar({ isOpen, onToggle, active, profile, comunicados
                 </span>
               </button>
               <p className="text-[9px] text-gray-800 text-center pt-0.5 font-mono select-none">
-                Ohmega v3.2 · UFMT 2026
+                Ohmega v{changelog[0]?.version} · UFMT {new Date().getFullYear()}
               </p>
             </>
           )}

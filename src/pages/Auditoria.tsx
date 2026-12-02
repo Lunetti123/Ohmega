@@ -16,13 +16,12 @@ const ACTION_ICONS: Record<string, string> = {
   'Criou comunicado': '📢', 'Apagou comunicado': '🗑️',
   'Adicionou item': '📦', 'Editou item': '✏️', 'Removeu item': '🗑️',
   'Alterou role': '🛡️', 'Editou evento': '✏️',
-  'Usou IA': '🤖', 'Criou projeto': '🚀', 'Apagou projeto': '🗑️',
+  'Criou projeto': '🚀', 'Apagou projeto': '🗑️',
   'Criou equipe': '👥', 'Adicionou membro ao projeto': '➕',
 };
 
 function getActionBorderColor(action: string): string {
   if (!action) return 'border-l-gray-700';
-  if (action.includes('IA') || action.includes('Usou')) return 'border-l-[#00FFA3]';
   if (['Criou projeto','Apagou projeto','Adicionou membro ao projeto','Criou tarefa'].some(a => action.includes(a) || action === a)) return 'border-l-blue-500';
   if (['Criou equipe','Alterou role','Atualizou perfil','Fez upload de avatar'].includes(action)) return 'border-l-purple-500';
   if (['Criou comunicado','Apagou comunicado'].includes(action)) return 'border-l-yellow-500';

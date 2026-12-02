@@ -3,7 +3,7 @@ import { Command } from 'cmdk';
 import { useNavigate } from 'react-router-dom';
 import {
   Activity, Megaphone, CalendarDays, Archive, FolderKanban,
-  BarChart3, Users, TrendingUp, Sparkles, Settings,
+  BarChart3, Users, Sparkles, Settings,
 } from 'lucide-react';
 
 const PAGES = [
@@ -14,7 +14,6 @@ const PAGES = [
   { label: 'Projetos e Atividades',path: '/projetos',     icon: <FolderKanban className="w-4 h-4" /> },
   { label: 'Auditoria',            path: '/auditoria',    icon: <BarChart3 className="w-4 h-4" /> },
   { label: 'Gerir Equipe',         path: '/membros',      icon: <Users className="w-4 h-4" /> },
-  { label: 'Stats IA',             path: '/stats',        icon: <TrendingUp className="w-4 h-4" /> },
   { label: 'Atualizações',         path: '/atualizacoes', icon: <Sparkles className="w-4 h-4" /> },
   { label: 'Configurações',        path: '/profile',      icon: <Settings className="w-4 h-4" /> },
 ];

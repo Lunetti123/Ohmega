@@ -11,10 +11,9 @@ import Sidebar from '../components/Sidebar';
 import AuthErrorScreen from '../components/AuthErrorScreen';
 import ToastContainer, { useToast } from '../components/Toast';
 import ConfirmModal from '../components/ConfirmModal';
-import { useAI } from '../lib/AIContext';
 import {
   Plus, X, Megaphone, AlertTriangle, Info, Pin, Trash2,
-  Clock, Search, Sparkles, Circle, CheckCircle2, Bell, Menu,
+  Clock, Search, Circle, CheckCircle2, Bell, Menu,
 } from 'lucide-react';
 import { sendComunicadoEmail, isEmailConfigured } from '../lib/email';
 
@@ -54,7 +53,6 @@ export default function Comunicados() {
   const nav = useNavigate();
   useDocumentTitle('Comunicados');
   const { toasts, addToast, removeToast } = useToast();
-  const { openPanel, pendingFormFill, clearFormFill } = useAI();
 
   const [profile, setProfile]       = useState<any>(null);
   const [loading, setLoading]       = useState(true);
@@ -75,15 +73,6 @@ export default function Comunicados() {
   const FORM_INITIAL = { title: '', body: '', type: 'info', is_pinned: false };
   const [form, setForm, clearFormDraft] = usePersistentState('comunicado_rascunho', FORM_INITIAL);
   const markAllTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Form-fill via IA
-  useEffect(() => {
-    if (pendingFormFill?.formId === 'new_comunicado' && showModal) {
-      setForm(prev => ({ ...prev, ...pendingFormFill.fields }));
-      clearFormFill();
-      addToast('Campos preenchidos pela IA! ⚡');
-    }
-  }, [pendingFormFill, showModal, clearFormFill, addToast]);
 
   const fetchAll = useCallback(async () => {
     const authResult = await authenticateSession({ blockPublic: true });
@@ -496,13 +485,6 @@ export default function Comunicados() {
                   <Pin className="w-4 h-4 text-ohmega-green" />Fixar no topo da lista
                 </label>
               )}
-
-              {/* IA */}
-              <button type="button"
-                onClick={() => openPanel('general', undefined, { formId: 'new_comunicado' })}
-                className="w-full flex items-center justify-center gap-1.5 py-2 text-xs text-ohmega-green hover:text-emerald-300 border border-ohmega-green/20 rounded-xl hover:bg-ohmega-green/5 transition">
-                <Sparkles className="w-3.5 h-3.5" />Ω Ajuda da IA para redigir
-              </button>
 
               <button
                 onClick={handleCreate}

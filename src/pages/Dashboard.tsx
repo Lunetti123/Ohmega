@@ -3,16 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { supabase } from '../lib/supabase';
 import { authenticateSession, handleFailedAuthSession, signOutClean } from '../lib/auth';
-import { chatCompletionWithHistory } from '../lib/openai';
 import { getMotivationalMessage } from '../lib/funMessages';
 import { changelog } from '../data/changelog';
 import Sidebar from '../components/Sidebar';
-import SimpleMarkdown from '../components/SimpleMarkdown';
 import AuthErrorScreen from '../components/AuthErrorScreen';
 import {
   Calendar as CalendarIcon, Bell, Search, Clock, Plus,
   ChevronLeft, ChevronRight, AlertCircle, CheckCircle, Menu,
-  Users, TrendingUp, CheckCheck, FolderKanban, ListTodo, Sparkles, Loader2,
+  Users, TrendingUp, CheckCheck, FolderKanban, ListTodo,
   Zap,
 } from 'lucide-react';
 
@@ -97,8 +95,6 @@ export default function Dashboard() {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [myTasks, setMyTasks]       = useState<any[]>([]);
   const [projectsMap, setProjectsMap] = useState<Record<string, string>>({});
-  const [todayDigest, setTodayDigest] = useState('');
-  const [digestLoading, setDigestLoading] = useState(false);
   const [allTodayLogs, setAllTodayLogs] = useState<any[]>([]);
   const [weeklyComparison, setWeeklyComparison] = useState<{ thisWeek: number; lastWeek: number } | null>(null);
   const [showNotifPanel, setShowNotifPanel] = useState(false);
@@ -167,6 +163,7 @@ export default function Dashboard() {
   }, [navigate]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- busca inicial: o setState roda depois do await
     load();
 
     // Realtime: atualiza feed de atividade ao vivo
@@ -180,7 +177,7 @@ export default function Dashboard() {
     return () => { supabase.removeChannel(channel); };
   }, [load]);
 
-  const expandRecurring = () => {
+  const expandRecurring = useCallback(() => {
     const exp: any[] = [];
     const maxDate = new Date(currentDate.getFullYear(), currentDate.getMonth() + 2, 0);
     const minDate = new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1);
@@ -200,7 +197,7 @@ export default function Dashboard() {
       }
     }
     return exp;
-  };
+  }, [currentDate, rawEvents]);
 
   // Gerar eventos virtuais dos projetos (mesma lógica do Agenda.tsx)
   const today       = new Date();
@@ -246,7 +243,7 @@ export default function Dashboard() {
     return evs;
   }), [projects, todayStr]);
 
-  const allEvents   = [...expandRecurring(), ...projectEvents];
+  const allEvents   = useMemo(() => [...expandRecurring(), ...projectEvents], [expandRecurring, projectEvents]);
   const year        = currentDate.getFullYear();
   const month       = currentDate.getMonth();
   const moNames     = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
@@ -304,24 +301,6 @@ export default function Dashboard() {
     const done = mems.filter(m => m.completed).length;
     return { done, total: mems.length, pct: Math.round(done / mems.length * 100) };
   }, [allEventMembers]);
-
-  const generateDigest = useCallback(async () => {
-    if (digestLoading || allTodayLogs.length === 0) return;
-    setDigestLoading(true);
-    setTodayDigest('');
-    try {
-      const summary = allTodayLogs.map(l => `- ${l.user_name} → ${l.action}${l.details ? ` (${l.details})` : ''}`).join('\n');
-      const { content } = await chatCompletionWithHistory([
-        { role: 'system', content: 'Você é o assistente do Projeto Ohmega (UFMT Engenharia Elétrica). Seja conciso e use linguagem descontraída mas profissional.' },
-        { role: 'user', content: `Resuma em 3-4 linhas curtas o que aconteceu hoje no sistema com base nestes logs de auditoria:\n${summary}\n\nSeja direto, destaque o que foi mais relevante. Use bullet points se necessário.` },
-      ], 300);
-      setTodayDigest(content);
-    } catch {
-      setTodayDigest('Não foi possível gerar o resumo agora.');
-    } finally {
-      setDigestLoading(false);
-    }
-  }, [allTodayLogs, digestLoading]);
 
   if (loading) return (
     <div className="h-screen bg-ohmega-dark flex flex-col items-center justify-center text-ohmega-green gap-4">
@@ -855,35 +834,25 @@ export default function Dashboard() {
                 )}
               </div>
 
-              {/* O que aconteceu hoje — IA */}
+              {/* Atividade de hoje */}
               <div className="bg-[#161616] border border-gray-800 rounded-2xl p-6 animate-fade-in-up">
                 <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-lg bg-ohmega-green/15 border border-ohmega-green/30 flex items-center justify-center">
-                      <span className="text-ohmega-green font-black text-sm" style={{ fontFamily: 'serif' }}>Ω</span>
-                    </div>
-                    <h4 className="font-bold text-white">O que aconteceu hoje?</h4>
-                    <span className="text-[10px] text-ohmega-green bg-ohmega-green/10 border border-ohmega-green/20 px-2 py-0.5 rounded-full font-bold">IA</span>
-                  </div>
-                  <button onClick={generateDigest} disabled={digestLoading || allTodayLogs.length === 0}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-ohmega-green/30 text-ohmega-green text-xs font-bold hover:bg-ohmega-green/10 transition active:scale-95 disabled:opacity-40">
-                    {digestLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-                    {digestLoading ? 'Gerando...' : 'Gerar resumo'}
-                  </button>
+                  <h4 className="font-bold text-white">Atividade de hoje</h4>
+                  <span className="text-xs text-gray-500">
+                    {allTodayLogs.length} {allTodayLogs.length === 1 ? 'ação' : 'ações'}
+                  </span>
                 </div>
                 {allTodayLogs.length === 0 ? (
-                  <p className="text-gray-600 text-sm text-center py-4">Nenhuma atividade registrada hoje ainda.</p>
-                ) : todayDigest ? (
-                  <div className="bg-[#121212] border border-gray-800 rounded-xl p-4">
-                    <SimpleMarkdown text={todayDigest} />
-                  </div>
+                  <p className="text-gray-500 text-sm text-center py-4">Nenhuma atividade registrada hoje ainda.</p>
                 ) : (
-                  <div className="text-center py-4">
-                    <p className="text-gray-600 text-sm">
-                      {allTodayLogs.length} ação{allTodayLogs.length !== 1 ? 'ões' : ''} hoje.{' '}
-                      <button onClick={generateDigest} className="text-ohmega-green hover:underline">Clique em "Gerar resumo"</button> para ver o que rolou.
-                    </p>
-                  </div>
+                  <ul className="divide-y divide-gray-800">
+                    {allTodayLogs.slice(0, 8).map((log, i) => (
+                      <li key={i} className="py-2 text-sm text-gray-300">
+                        <span className="font-semibold text-white">{log.user_name}</span> {log.action}
+                        {log.details ? <span className="text-gray-500"> — {log.details}</span> : null}
+                      </li>
+                    ))}
+                  </ul>
                 )}
               </div>
 
