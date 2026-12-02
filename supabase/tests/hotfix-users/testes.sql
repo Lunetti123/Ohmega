@@ -127,7 +127,11 @@ INSERT INTO casos (n, titulo, ator, papel, sql, antes, depois) VALUES
 -- Mais fluxos e tentativas de contorno
 (35, 'conta sem perfil faz o upsert do próprio perfil no login', t.u(9), 'authenticated', t.upsert_proprio(9, 'public'), 'ok%', 'ok%'),
 (36, 'membro tenta apagar o próprio perfil',                  t.u(4),  'authenticated', format('DELETE FROM public.users WHERE id = %L', t.u(4)), '0 linhas', '0 linhas'),
-(37, 'membro chama a função da guarda direto',                t.u(4),  'authenticated', 'SELECT public.guard_users_role()', 'erro%', 'erro%');
+(37, 'membro chama a função da guarda direto',                t.u(4),  'authenticated', 'SELECT public.guard_users_role()', 'erro%', 'erro%'),
+-- Cargo inválido (a coluna role não tem CHECK)
+(38, 'secretário muda o cargo para NULL',                     t.u(3),  'authenticated', t.set_role(4, NULL),       'ok%', 'erro%'),
+(39, 'developer muda o cargo para um cargo inexistente',      t.u(1),  'authenticated', t.set_role(5, 'hacker'),   'ok%', 'erro%'),
+(40, 'conta nova cria o próprio perfil com cargo NULL',       t.u(9),  'authenticated', t.ins(9, NULL),            'ok%', 'erro%');
 
 CREATE TEMP TABLE resultado (n int, titulo text, obtido text, esperado text, ok boolean);
 

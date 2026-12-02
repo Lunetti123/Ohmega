@@ -13,6 +13,8 @@
 --   - Só admin, developer, professora e secretario mudam o cargo de outra pessoa.
 --   - Ninguém muda o próprio cargo pela API.
 --   - Secretário não cria nem mexe em developer, professora e admin.
+--   - O cargo novo precisa ser um dos seis do sistema (public, member, secretario, professora, admin,
+--     developer): NULL e cargo inexistente são recusados, porque a coluna role não tem CHECK.
 --   - Perfil novo criado pela API nasce pendente ('public').
 --   - Sem auth.uid() (SQL Editor, service_role, trigger do Auth) a guarda libera.
 --
@@ -54,6 +56,12 @@ BEGIN
   -- O visitante anônimo também cai aqui, mas perde INSERT, UPDATE e DELETE no REVOKE abaixo.
   IF actor_id IS NULL THEN
     RETURN NEW;
+  END IF;
+
+  -- Cargo vazio ou fora dos seis cargos do sistema não entra (a coluna não tem CHECK).
+  -- Ao criar ou renomear cargos, atualize esta lista.
+  IF NEW.role IS NULL OR NEW.role NOT IN ('public', 'member', 'secretario', 'professora', 'admin', 'developer') THEN
+    RAISE EXCEPTION 'Cargo inválido.' USING ERRCODE = '22023';
   END IF;
 
   SELECT role INTO actor_role FROM public.users WHERE id = actor_id;
