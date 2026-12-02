@@ -32,11 +32,6 @@
       "count": 1
     }
   },
-  "src/pages/Almoxarifado.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 7
-    }
-  },
   "src/pages/Auditoria.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 4

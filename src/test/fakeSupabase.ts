@@ -29,7 +29,8 @@ export interface FakeCall {
   filters: unknown[][];
 }
 
-type Responder = FakeResult | ((call: FakeCall) => FakeResult);
+/** Uma função pode devolver uma Promise, para o teste segurar a resposta e ver a tela antes dela. */
+type Responder = FakeResult | ((call: FakeCall) => FakeResult | Promise<FakeResult>);
 
 interface FakeChannel {
   on: (
@@ -52,15 +53,17 @@ export function createFakeSupabase() {
   const responders = new Map<string, Responder>();
   const calls: FakeCall[] = [];
   const subscriptions: RealtimeSubscription[] = [];
+  const uploads: { bucket: string; path: string; file: unknown }[] = [];
+  let uploadError: FakeError | null = null;
 
   function from(table: string) {
     const call: FakeCall = { table, op: 'select', filters: [] };
     calls.push(call);
     let single = false;
 
-    const settle = () => {
+    const settle = async () => {
       const responder = responders.get(table);
-      const result = typeof responder === 'function' ? responder(call) : (responder ?? {});
+      const result = typeof responder === 'function' ? await responder(call) : (responder ?? {});
       let data = result.data ?? null;
       if (single && Array.isArray(data)) data = data[0] ?? null;
       return { data, error: result.error ?? null };
@@ -74,7 +77,7 @@ export function createFakeSupabase() {
             return (
               onFulfilled?: (value: unknown) => unknown,
               onRejected?: (reason: unknown) => unknown,
-            ) => Promise.resolve(settle()).then(onFulfilled, onRejected);
+            ) => settle().then(onFulfilled, onRejected);
           }
           if (typeof prop !== 'string') return undefined;
           return (...args: unknown[]) => {
@@ -133,9 +136,14 @@ export function createFakeSupabase() {
       getSession: vi.fn(async () => ({ data: { session: null }, error: null })),
     },
     storage: {
-      from: () => ({
-        upload: vi.fn(async () => ({ error: null })),
-        getPublicUrl: (path: string) => ({ data: { publicUrl: `https://arquivos.test/${path}` } }),
+      from: (bucket: string) => ({
+        upload: async (path: string, file: unknown) => {
+          uploads.push({ bucket, path, file });
+          return { error: uploadError };
+        },
+        getPublicUrl: (path: string) => ({
+          data: { publicUrl: `https://arquivos.test/${bucket}/${path}` },
+        }),
       }),
     },
   };
@@ -161,10 +169,18 @@ export function createFakeSupabase() {
     get activeSubscriptions() {
       return subscriptions.length;
     },
+    /** Arquivos enviados ao storage, na ordem. */
+    uploads,
+    /** Faz os próximos envios ao storage falharem com este erro (`null` volta ao normal). */
+    failUploadsWith(error: FakeError | null) {
+      uploadError = error;
+    },
     reset() {
       responders.clear();
       calls.length = 0;
       subscriptions.length = 0;
+      uploads.length = 0;
+      uploadError = null;
     },
   };
 }
