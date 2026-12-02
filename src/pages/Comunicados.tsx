@@ -3,13 +3,11 @@ import { usePersistentState } from '../hooks/usePersistentState';
 import { comunicadoSchema, getFirstZodError } from '../lib/schemas';
 import { useKeyPress } from '../hooks/useKeyPress';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
-import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { authenticateSession, handleFailedAuthSession, signOutClean } from '../lib/auth';
+import { useProfile } from '../features/auth/useAuth';
 import { logAudit } from '../lib/audit';
 import { canManageAnnouncements, isApproved } from '../lib/permissions';
-import Sidebar from '../components/Sidebar';
-import AuthErrorScreen from '../components/AuthErrorScreen';
+import { useShell } from '../components/shellState';
 import ToastContainer, { useToast } from '../components/Toast';
 import ConfirmModal from '../components/ConfirmModal';
 import {
@@ -51,14 +49,12 @@ function markAllRead(ids: string[]) {
 }
 
 export default function Comunicados() {
-  const nav = useNavigate();
   useDocumentTitle('Comunicados');
   const { toasts, addToast, removeToast } = useToast();
 
-  const [profile, setProfile]       = useState<any>(null);
+  const profile = useProfile();
+  const { toggleSidebar } = useShell();
   const [loading, setLoading]       = useState(true);
-  const [authError, setAuthError]   = useState<string | null>(null);
-  const [sidebar, setSidebar]       = useState(() => window.innerWidth >= 768);
   const [items, setItems]           = useState<any[]>([]);
   const [showModal, setShowModal]   = useState(false);
   const [saving, setSaving]         = useState(false);
@@ -76,16 +72,6 @@ export default function Comunicados() {
   const markAllTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const fetchAll = useCallback(async () => {
-    const authResult = await authenticateSession({ blockPublic: true });
-    if (authResult.status !== 'ok') {
-      const errMsg = await handleFailedAuthSession(authResult, nav);
-      if (errMsg) setAuthError(errMsg);
-      setLoading(false);
-      return;
-    }
-    setAuthError(null);
-    setProfile(authResult.profile);
-
     const { data, error: err } = await supabase
       .from('comunicados')
       .select('*')
@@ -102,7 +88,7 @@ export default function Comunicados() {
       setHasMore((data?.length ?? 0) === 50);
     }
     setLoading(false);
-  }, [nav]);
+  }, []);
 
   useEffect(() => { fetchAll(); }, [fetchAll]);
 
@@ -234,38 +220,21 @@ export default function Comunicados() {
   const unreadCount = items.filter(i => !readIds.has(i.id)).length;
 
   if (loading) return (
-    <div className="h-screen bg-ohmega-dark flex flex-col items-center justify-center text-ohmega-green gap-4">
+    <div className="flex-1 h-screen bg-ohmega-dark flex flex-col items-center justify-center text-ohmega-green gap-4">
       <div className="w-12 h-12 border-4 border-ohmega-green border-t-transparent animate-spin rounded-full" />
       <p className="font-semibold tracking-widest text-sm uppercase">Sintonizando o canal...</p>
     </div>
   );
 
-  if (authError) return (
-    <AuthErrorScreen
-      message={authError}
-      onRetry={() => {
-        setLoading(true);
-        setAuthError(null);
-        fetchAll();
-      }}
-      onBackToLogin={async () => {
-        await signOutClean();
-        nav('/login?reason=network_error');
-      }}
-    />
-  );
-
   return (
-    <div className="min-h-screen bg-ohmega-dark text-white flex overflow-hidden">
-      <Sidebar isOpen={sidebar} onToggle={() => setSidebar(p => !p)} active="comunicados" profile={profile} />
-
+    <>
       <main className="flex-1 min-h-screen overflow-y-auto bg-[#121212]">
         <div className="max-w-4xl mx-auto p-4 md:p-8">
 
           {/* Header */}
           <div className="flex justify-between items-start md:items-end mb-6 md:mb-8 animate-fade-in-up flex-wrap gap-4">
             <div className="flex items-start gap-3">
-              <button onClick={() => setSidebar(p => !p)} className="md:hidden p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition mt-0.5">
+              <button onClick={toggleSidebar} className="md:hidden p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition mt-0.5">
                 <Menu className="w-5 h-5" />
               </button>
               <div>
@@ -509,6 +478,6 @@ export default function Comunicados() {
         onConfirm={handleDelete}
         onCancel={() => setConfirmDel(null)}
       />
-    </div>
+    </>
   );
 }

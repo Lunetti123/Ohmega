@@ -261,28 +261,3 @@ export async function signOutClean(): Promise<void> {
   await supabase.auth.signOut();
 }
 
-/**
- * Trata resultados não-autorizados ou erros de rede sem causar logout silencioso.
- * Retorna mensagem de erro se for falha de conexão (preservando a sessão para tentar novamente),
- * ou null quando o redirecionamento já foi executado.
- */
-export async function handleFailedAuthSession(
-  result: Exclude<AuthSessionResult, { status: 'ok' }>,
-  navigate: (to: string) => void,
-): Promise<string | null> {
-  if (result.status === 'network_error') {
-    return translateAuthError(result.error);
-  }
-  if (result.status === 'profile_missing') {
-    await signOutClean();
-    navigate('/login?reason=profile_missing');
-    return null;
-  }
-  if (result.status === 'forbidden') {
-    navigate('/dashboard');
-    return null;
-  }
-  navigate(result.reason ? `/login?reason=${result.reason}` : '/login');
-  return null;
-}
-
