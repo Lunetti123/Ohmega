@@ -176,8 +176,9 @@ export async function resolveUserProfile(user: SessionUserLike): Promise<Profile
   // TODO(auth): manter este upsert enquanto o trigger on_auth_user_created de produção usar a
   // função antiga (há contas do Auth sem linha em users). Quando o trigger novo
   // (supabase/migrations/20261201_ensure_auth_profile_sync.sql) estiver aplicado, apagar este
-  // bloco: ele é o único ponto do cliente que cria o perfil e grava `role: 'public'`, e o
-  // hotfix de segurança vai bloquear a escrita de `role` pelo cliente.
+  // bloco: ele é o único ponto do cliente que cria o perfil e grava `role: 'public'`. O hotfix de
+  // segurança de `users` só aceita perfil novo com `role: 'public'` e recusa qualquer troca do próprio
+  // cargo, então este upsert continua valendo (ele só roda quando a linha não existe).
   const fallbackName = getFallbackName(user);
   const { data: created, error: insertError } = await supabase
     .from('users')
