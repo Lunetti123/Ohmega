@@ -32,13 +32,26 @@ export interface FakeCall {
 type Responder = FakeResult | ((call: FakeCall) => FakeResult);
 
 interface FakeChannel {
-  on: (...args: unknown[]) => FakeChannel;
+  on: (
+    type: string,
+    filter: { event: string; table: string; schema?: string },
+    callback: (payload: unknown) => void,
+  ) => FakeChannel;
   subscribe: () => FakeChannel;
+}
+
+interface RealtimeSubscription {
+  channel: FakeChannel;
+  name: string;
+  event: string;
+  table: string;
+  callback: (payload: unknown) => void;
 }
 
 export function createFakeSupabase() {
   const responders = new Map<string, Responder>();
   const calls: FakeCall[] = [];
+  const subscriptions: RealtimeSubscription[] = [];
 
   function from(table: string) {
     const call: FakeCall = { table, op: 'select', filters: [] };
@@ -91,15 +104,31 @@ export function createFakeSupabase() {
     return builder;
   }
 
-  function channel(): FakeChannel {
-    const fake: FakeChannel = { on: () => fake, subscribe: () => fake };
+  function channel(name: string): FakeChannel {
+    const fake: FakeChannel = {
+      on: (_type, filter, callback) => {
+        subscriptions.push({
+          channel: fake,
+          name,
+          event: filter.event,
+          table: filter.table,
+          callback,
+        });
+        return fake;
+      },
+      subscribe: () => fake,
+    };
     return fake;
   }
 
   const client = {
     from,
     channel,
-    removeChannel: vi.fn(),
+    removeChannel: vi.fn((removed: FakeChannel) => {
+      for (let i = subscriptions.length - 1; i >= 0; i--) {
+        if (subscriptions[i].channel === removed) subscriptions.splice(i, 1);
+      }
+    }),
     auth: {
       getSession: vi.fn(async () => ({ data: { session: null }, error: null })),
     },
@@ -122,9 +151,20 @@ export function createFakeSupabase() {
     callsTo(table: string, op?: FakeCall['op']) {
       return calls.filter(call => call.table === table && (!op || call.op === op));
     },
+    /** Dispara um evento do realtime (`INSERT`, `UPDATE` ou `DELETE`) para quem assinou a tabela. */
+    emitRealtime(event: string, table: string, payload: unknown) {
+      subscriptions
+        .filter(sub => sub.event === event && sub.table === table)
+        .forEach(sub => sub.callback(payload));
+    },
+    /** Assinaturas de realtime que continuam ativas. */
+    get activeSubscriptions() {
+      return subscriptions.length;
+    },
     reset() {
       responders.clear();
       calls.length = 0;
+      subscriptions.length = 0;
     },
   };
 }

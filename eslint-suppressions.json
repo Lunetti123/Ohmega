@@ -42,11 +42,6 @@
       "count": 4
     }
   },
-  "src/pages/Comunicados.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 5
-    }
-  },
   "src/pages/Dashboard.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 16
