@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { authenticateSession, handleFailedAuthSession, signOutClean } from '../lib/auth';
 import { logAudit } from '../lib/audit';
+import { canManageAnnouncements, isApproved } from '../lib/permissions';
 import Sidebar from '../components/Sidebar';
 import AuthErrorScreen from '../components/AuthErrorScreen';
 import ToastContainer, { useToast } from '../components/Toast';
@@ -160,8 +161,8 @@ export default function Comunicados() {
     return () => { if (markAllTimerRef.current) clearTimeout(markAllTimerRef.current); };
   }, [items]);
 
-  const canManage = ['admin', 'developer', 'professora', 'secretario'].includes(profile?.role);
-  const canCreate = profile?.role !== 'public';
+  const canManage = canManageAnnouncements(profile?.role);
+  const canCreate = isApproved(profile?.role);
 
   const handleCreate = async () => {
     const validationError = getFirstZodError(comunicadoSchema, form);

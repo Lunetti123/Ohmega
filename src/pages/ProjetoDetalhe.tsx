@@ -4,6 +4,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { authenticateSession, handleFailedAuthSession, signOutClean } from '../lib/auth';
 import { logAudit } from '../lib/audit';
+import { canAdministerAnyProject, isApproved } from '../lib/permissions';
 import Sidebar from '../components/Sidebar';
 import AuthErrorScreen from '../components/AuthErrorScreen';
 import ToastContainer, { useToast } from '../components/Toast';
@@ -159,7 +160,7 @@ export default function ProjetoDetalhe() {
     };
   }, [id, profile?.id, addToast]);
 
-  const canManage = profile?.role !== 'public';
+  const canManage = isApproved(profile?.role);
 
   // ── Tasks ──────────────────────────────────────────────────
   const EMPTY_TASK_FORM = {
@@ -421,7 +422,7 @@ export default function ProjetoDetalhe() {
   const pct = tasks.length > 0 ? Math.round(completedTasks / tasks.length * 100) : 0;
   const memberUserIds = new Set(members.map(m => m.user_id));
   const availableUsers = allUsers.filter(u => !memberUserIds.has(u.id));
-  const isCreator = profile?.id === project?.created_by || ['developer','professora'].includes(profile?.role ?? '');
+  const isCreator = profile?.id === project?.created_by || canAdministerAnyProject(profile?.role);
   
   // Calculate computed aggregations
   const totalComputedHours = activities.reduce((acc, a) => acc + (a.hours_spent || 0), 0);

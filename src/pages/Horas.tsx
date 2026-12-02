@@ -10,6 +10,7 @@ import {
   Loader2, Menu, FolderOpen, AlertTriangle
 } from 'lucide-react';
 import { exportToCSV } from '../lib/csv';
+import { canManageHours } from '../lib/permissions';
 
 interface Profile {
   id: string;
@@ -112,7 +113,7 @@ export default function Horas() {
     />
   );
 
-  const canManage = ['admin', 'developer', 'secretario', 'professora'].includes(profile?.role || '');
+  const canManage = canManageHours(profile?.role);
 
   if (!canManage) {
     return (

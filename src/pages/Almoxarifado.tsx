@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase';
 import { authenticateSession, handleFailedAuthSession, signOutClean } from '../lib/auth';
 import { logAudit } from '../lib/audit';
 import { exportToCSV } from '../lib/csv';
+import { isApproved } from '../lib/permissions';
 import { getErrorMessage } from '../lib/funMessages';
 import Sidebar from '../components/Sidebar';
 import AuthErrorScreen from '../components/AuthErrorScreen';
@@ -75,7 +76,7 @@ export default function Almoxarifado() {
 
   useEffect(() => { fetchAll(); }, [fetchAll]);
 
-  const canManage = profile?.role !== 'public';
+  const canManage = isApproved(profile?.role);
 
   const handleSave = async () => {
     const validationError = getFirstZodError(inventarioSchema, form);

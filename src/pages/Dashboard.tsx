@@ -4,6 +4,7 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { supabase } from '../lib/supabase';
 import { authenticateSession, handleFailedAuthSession, signOutClean } from '../lib/auth';
 import { getMotivationalMessage } from '../lib/funMessages';
+import { getRoleLabel } from '../lib/permissions';
 import { changelog } from '../data/changelog';
 import Sidebar from '../components/Sidebar';
 import AuthErrorScreen from '../components/AuthErrorScreen';
@@ -67,15 +68,6 @@ function getRoleColor(role: string) {
     case 'admin':     return 'text-red-400 bg-red-400/10 border-red-400/30';
     case 'member':    return 'text-ohmega-green bg-ohmega-green/10 border-ohmega-green/30';
     default:          return 'text-yellow-500 bg-yellow-500/10 border-yellow-500/30';
-  }
-}
-
-function getRoleName(role: string) {
-  switch (role) {
-    case 'developer': return 'Desenvolvedor';
-    case 'admin':     return 'Administrador';
-    case 'member':    return 'Integrante';
-    default:          return 'Aguardando';
   }
 }
 
@@ -324,7 +316,7 @@ export default function Dashboard() {
     />
   );
 
-  const roleName = getRoleName(profile?.role);
+  const roleName = getRoleLabel(profile?.role);
 
   return (
     <div className="min-h-screen bg-ohmega-dark text-white flex overflow-hidden">

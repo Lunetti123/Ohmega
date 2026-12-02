@@ -9,6 +9,7 @@ import { supabase } from '../lib/supabase';
 import { signOutClean } from '../lib/auth';
 import { useNotificationStore } from '../stores/useNotificationStore';
 import { changelog } from '../data/changelog';
+import { canManageHours, canManageMembers } from '../lib/permissions';
 import Logo from './Logo';
 
 export type ActivePage =
@@ -114,7 +115,8 @@ export default function Sidebar({ isOpen, onToggle, active, profile, comunicados
   };
 
   const badgeCount = comunicadosBadge ?? unreadComunicados;
-  const canManageMembers = ['admin', 'developer', 'professora', 'secretario'].includes(profile?.role);
+  const showHours = canManageHours(profile?.role);
+  const showMembers = canManageMembers(profile?.role);
 
   return (
     <>
@@ -163,13 +165,13 @@ export default function Sidebar({ isOpen, onToggle, active, profile, comunicados
           <NavItem icon={<Megaphone />}     text="Comunicados"          isOpen={isOpen} active={active === 'comunicados'}  onClick={() => goTo('/comunicados')} badge={badgeCount} />
           <NavItem icon={<CalendarIcon />}  text="Agenda Oficial"       isOpen={isOpen} active={active === 'agenda'}       onClick={() => goTo('/agenda')} />
           <NavItem icon={<Archive />}       text="Almoxarifado"         isOpen={isOpen} active={active === 'almoxarifado'} onClick={() => goTo('/almoxarifado')} />
-          {canManageMembers && (
-            <NavItem icon={<Clock />}       text="Gestão de Horas"      isOpen={isOpen} active={active === 'horas'}        onClick={() => goTo('/horas')} />
+          {showHours && (
+            <NavItem icon={<Clock />}       text="Gestão de Horas"     isOpen={isOpen} active={active === 'horas'}        onClick={() => goTo('/horas')} />
           )}
           <NavItem icon={<FolderKanban />}  text="Projetos e Atividades" isOpen={isOpen} active={active === 'pecas'}       onClick={() => goTo('/projetos')} />
           <NavItem icon={<BarChart3 />}     text="Auditoria"            isOpen={isOpen} active={active === 'auditoria'}    onClick={() => goTo('/auditoria')} />
-          {canManageMembers && (
-            <NavItem icon={<Users />} text="Gerir Equipe" isOpen={isOpen} active={active === 'membros'} onClick={() => goTo('/membros')} />
+          {showMembers && (
+            <NavItem icon={<Users />} text="Gerir Equipe"isOpen={isOpen} active={active === 'membros'} onClick={() => goTo('/membros')} />
           )}
           <NavItem icon={<Sparkles />} text="Atualizações" isOpen={isOpen} active={active === 'atualizacoes'} onClick={() => goTo('/atualizacoes')} badge={unseenUpdates} />
         </nav>

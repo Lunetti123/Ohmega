@@ -10,6 +10,7 @@ import {
 } from '../lib/auth';
 import { useProfileStore } from '../stores/useProfileStore';
 import { logAudit } from '../lib/audit';
+import { getRoleLabel } from '../lib/permissions';
 import Sidebar from '../components/Sidebar';
 import AuthErrorScreen from '../components/AuthErrorScreen';
 import {
@@ -300,11 +301,12 @@ function Profile() {
   };
 
   const getRoleBadge = (role: string) => {
+    const label = getRoleLabel(role);
     switch(role) {
-      case 'developer': return { label: 'Desenvolvedor', color: 'text-purple-400 bg-purple-400/10 border-purple-400/30' };
-      case 'admin': return { label: 'Administrador', color: 'text-red-400 bg-red-400/10 border-red-400/30' };
-      case 'member': return { label: 'Integrante', color: 'text-ohmega-green bg-ohmega-green/10 border-ohmega-green/30' };
-      default: return { label: 'Aguardando Aprovação', color: 'text-yellow-500 bg-yellow-500/10 border-yellow-500/30' };
+      case 'developer': return { label, color: 'text-purple-400 bg-purple-400/10 border-purple-400/30' };
+      case 'admin': return { label, color: 'text-red-400 bg-red-400/10 border-red-400/30' };
+      case 'member': return { label, color: 'text-ohmega-green bg-ohmega-green/10 border-ohmega-green/30' };
+      default: return { label, color: 'text-yellow-500 bg-yellow-500/10 border-yellow-500/30' };
     }
   };
 

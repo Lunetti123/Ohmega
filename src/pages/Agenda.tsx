@@ -7,6 +7,7 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { supabase } from '../lib/supabase';
 import { authenticateSession, handleFailedAuthSession, signOutClean } from '../lib/auth';
 import { logAudit } from '../lib/audit';
+import { canEditAnyEvent } from '../lib/permissions';
 import Sidebar from '../components/Sidebar';
 import AuthErrorScreen from '../components/AuthErrorScreen';
 import ToastContainer, { useToast } from '../components/Toast';
@@ -723,7 +724,7 @@ export default function Agenda() {
                 const s = getStyle(viewEv), mems = getMembers(viewEv.id), prog = getProgress(viewEv.id);
                 const prio = PRIORITIES.find(p => p.key === (viewEv.priority ?? 'media'));
                 const stat = STATUSES.find(x => x.key === (viewEv.status ?? 'pendente'));
-                const canEdit = viewEv.created_by === profile?.id || profile?.role === 'admin' || profile?.role === 'developer';
+                const canEdit = viewEv.created_by === profile?.id || canEditAnyEvent(profile?.role);
                 const overdue = isOverdue(viewEv);
                 return (
                   <div className="p-6">

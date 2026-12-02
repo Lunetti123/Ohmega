@@ -5,6 +5,10 @@ import { supabase } from '../lib/supabase';
 import { authenticateSession, handleFailedAuthSession, signOutClean } from '../lib/auth';
 import { logAudit } from '../lib/audit';
 import { exportToCSV } from '../lib/csv';
+import {
+  ROLES as ALL_ROLES, ROLE_LABELS, canChangeRole, canCreateTeamRoles, canDeleteAnyTeam,
+  canManageMembers, getAssignableRoles, type Role,
+} from '../lib/permissions';
 import Sidebar from '../components/Sidebar';
 import AuthErrorScreen from '../components/AuthErrorScreen';
 import ToastContainer, { useToast } from '../components/Toast';
@@ -19,14 +23,17 @@ import {
   Plus, X, Trash2, ChevronDown, ChevronRight, Layers, Briefcase, Download, FileText,
 } from 'lucide-react';
 
-const ROLES = [
-  { key: 'developer',  label: 'Desenvolvedor', color: 'text-purple-400 bg-purple-400/10 border-purple-400/30' },
-  { key: 'professora', label: 'Professora',     color: 'text-amber-400 bg-amber-400/10 border-amber-400/30' },
-  { key: 'secretario', label: 'Secretário',     color: 'text-blue-400 bg-blue-400/10 border-blue-400/30' },
-  { key: 'admin',      label: 'Administrador',  color: 'text-red-400 bg-red-400/10 border-red-400/30' },
-  { key: 'member',     label: 'Integrante',     color: 'text-ohmega-green bg-ohmega-green/10 border-ohmega-green/30' },
-  { key: 'public',     label: 'Aguardando',     color: 'text-yellow-500 bg-yellow-500/10 border-yellow-500/30' },
-];
+// A cor de cada cargo é só visual e fica aqui; a lista e os nomes vêm de lib/permissions.
+const ROLE_COLORS: Record<Role, string> = {
+  developer:  'text-purple-400 bg-purple-400/10 border-purple-400/30',
+  professora: 'text-amber-400 bg-amber-400/10 border-amber-400/30',
+  secretario: 'text-blue-400 bg-blue-400/10 border-blue-400/30',
+  admin:      'text-red-400 bg-red-400/10 border-red-400/30',
+  member:     'text-ohmega-green bg-ohmega-green/10 border-ohmega-green/30',
+  public:     'text-yellow-500 bg-yellow-500/10 border-yellow-500/30',
+};
+
+const ROLES = ALL_ROLES.map(key => ({ key, label: ROLE_LABELS[key], color: ROLE_COLORS[key] }));
 
 const TEAM_COLORS = [
   '#00FFA3','#3B82F6','#8B5CF6','#F59E0B','#EF4444',
@@ -117,18 +124,17 @@ export default function Membros() {
   useEffect(() => { fetchAll(); }, [fetchAll]);
 
   // secretario pode aprovar/promover membros aguardando, mas não rebaixar quem já tem acesso
-  const canEditRoles = ['admin', 'developer', 'professora', 'secretario'].includes(profile?.role ?? '');
+  const canEditRoles = canManageMembers(profile?.role);
   const canDeleteTeam = (team: any) =>
-    profile?.role === 'professora' || profile?.role === 'developer' || team.created_by === profile?.id;
-  const canCreateRoles = ['developer', 'professora', 'secretario'].includes(profile?.role);
+    canDeleteAnyTeam(profile?.role) || team.created_by === profile?.id;
+  const canCreateRoles = canCreateTeamRoles(profile?.role);
 
   // ── Membros ─────────────────────────────────────────────────
   const handleRoleChange = async (userId: string, userName: string, newRole: string) => {
     if (userId === profile?.id) { addToast('Você não pode alterar o seu próprio cargo.', 'warning'); return; }
     // secretario não pode promover a developer/professora/admin nem rebaixar esses cargos
     const targetMember = members.find(m => m.id === userId);
-    const protectedRoles = ['developer', 'professora', 'admin'];
-    if (profile?.role === 'secretario' && (protectedRoles.includes(newRole) || protectedRoles.includes(targetMember?.role))) {
+    if (!canChangeRole(profile?.role, targetMember?.role, newRole)) {
       addToast('Secretário não pode alterar cargos de liderança.', 'warning'); return;
     }
     setChangingRole(userId);
@@ -474,7 +480,7 @@ export default function Membros() {
                             }}
                             className={`bg-[#121212] border rounded-xl px-3 py-2 text-sm text-white focus:border-ohmega-green outline-none transition disabled:opacity-50 cursor-pointer ${m.role === 'public' ? 'border-yellow-500/50 animate-pulse' : 'border-gray-700'}`}>
                             {ROLES
-                              .filter(r => profile?.role === 'secretario' ? !['developer','professora','admin'].includes(r.key) : true)
+                              .filter(r => getAssignableRoles(profile?.role).includes(r.key))
                               .map(r => <option key={r.key} value={r.key}>{r.label}</option>)}
                           </select>
                           {changingRole === m.id && <div className="w-4 h-4 border-2 border-ohmega-green border-t-transparent animate-spin rounded-full" />}
@@ -718,7 +724,7 @@ export default function Membros() {
       <ConfirmModal
         open={!!confirmDemote}
         title="Remover Acesso"
-        message={`Tem certeza que deseja remover o acesso de "${confirmDemote?.name}"? O cargo voltará para "Aguardando".`}
+        message={`Tem certeza que deseja remover o acesso de "${confirmDemote?.name}"? O cargo voltará para "${ROLE_LABELS.public}".`}
         confirmLabel="Remover Acesso"
         danger
         onConfirm={handleDemote}

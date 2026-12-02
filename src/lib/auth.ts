@@ -1,5 +1,6 @@
 import { supabase, isSupabaseConfigured } from './supabase';
 import { useProfileStore } from '../stores/useProfileStore';
+import { canAccess, type AccessOptions } from './permissions';
 import type { Profile } from '../types';
 
 export type AuthRedirectReason =
@@ -213,10 +214,7 @@ async function getSessionWithRecoveryWait() {
   return supabase.auth.getSession();
 }
 
-export async function authenticateSession(options?: {
-  allowedRoles?: string[];
-  blockPublic?: boolean;
-}): Promise<AuthSessionResult> {
+export async function authenticateSession(options?: AccessOptions): Promise<AuthSessionResult> {
   if (!isSupabaseConfigured) {
     return { status: 'unauthenticated', reason: 'config_error' };
   }
@@ -245,10 +243,7 @@ export async function authenticateSession(options?: {
   }
 
   const { profile } = resolution;
-  if (options?.blockPublic && profile.role === 'public') {
-    return { status: 'forbidden', profile };
-  }
-  if (options?.allowedRoles && !options.allowedRoles.includes(profile.role)) {
+  if (!canAccess(profile.role, options)) {
     return { status: 'forbidden', profile };
   }
 

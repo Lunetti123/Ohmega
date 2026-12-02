@@ -7,6 +7,7 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { supabase } from '../lib/supabase';
 import { authenticateSession, handleFailedAuthSession, signOutClean } from '../lib/auth';
 import { logAudit } from '../lib/audit';
+import { isApproved } from '../lib/permissions';
 import Sidebar from '../components/Sidebar';
 import AuthErrorScreen from '../components/AuthErrorScreen';
 import ToastContainer, { useToast } from '../components/Toast';
@@ -122,7 +123,7 @@ export default function Projetos() {
 
   useEffect(() => { fetchAll(); }, [fetchAll]);
 
-  const canManage = profile?.role !== 'public';
+  const canManage = isApproved(profile?.role);
 
   const exportPDF = () => {
     const getStatusLabel = (s: string) => STATUSES.find(x => x.key === s)?.label ?? s;
