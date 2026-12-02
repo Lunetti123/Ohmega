@@ -1,10 +1,7 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { supabase } from '../lib/supabase';
-import { authenticateSession, handleFailedAuthSession, signOutClean } from '../lib/auth';
-import Sidebar from '../components/Sidebar';
-import AuthErrorScreen from '../components/AuthErrorScreen';
+import { useShell } from '../components/shellState';
 import { BarChart3, Search, Menu, Download } from 'lucide-react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -30,13 +27,9 @@ function getActionBorderColor(action: string): string {
 }
 
 function Auditoria() {
-  const nav = useNavigate();
   useDocumentTitle('Auditoria');
-  const [profile, setProfile] = useState<any>(null);
+  const { toggleSidebar } = useShell();
   const [loading, setLoading] = useState(true);
-  const [authError, setAuthError] = useState<string | null>(null);
-  const [retryTick, setRetryTick] = useState(0);
-  const [sidebar, setSidebar] = useState(() => window.innerWidth >= 768);
   const [logs, setLogs] = useState<any[]>([]);
   const [search, setSearch] = useState('');
   const [filterAction, setFilterAction] = useState('all');
@@ -47,27 +40,18 @@ function Auditoria() {
 
   useEffect(() => {
     let active = true;
-    authenticateSession({ blockPublic: true }).then(async (authResult) => {
-      if (!active) return;
-      if (authResult.status !== 'ok') {
-        const errMsg = await handleFailedAuthSession(authResult, nav);
-        if (active && errMsg) setAuthError(errMsg);
-        if (active) setLoading(false);
-        return;
-      }
-      setAuthError(null);
-      setProfile(authResult.profile);
+    (async () => {
       const { data: auditData } = await supabase.from('audit_log').select('*').order('created_at', { ascending: false }).range(0, 49);
       if (active && auditData) {
         setLogs(auditData);
         setHasMore(auditData.length === 50);
       }
       if (active) setLoading(false);
-    });
+    })();
     return () => {
       active = false;
     };
-  }, [nav, retryTick]);
+  }, []);
 
   const loadMore = async () => {
     setLoadingMore(true);
@@ -126,33 +110,16 @@ function Auditoria() {
     doc.save(`auditoria-ohmega-${new Date().toISOString().slice(0, 10)}.pdf`);
   }
 
-  if (loading) return <div className="h-screen bg-ohmega-dark flex flex-col items-center justify-center text-ohmega-green gap-4"><div className="w-12 h-12 border-4 border-ohmega-green border-t-transparent animate-spin rounded-full" /><p className="font-semibold tracking-widest text-sm uppercase">Lendo o osciloscópio...</p></div>;
-
-  if (authError) return (
-    <AuthErrorScreen
-      message={authError}
-      onRetry={() => {
-        setLoading(true);
-        setAuthError(null);
-        setRetryTick((t) => t + 1);
-      }}
-      onBackToLogin={async () => {
-        await signOutClean();
-        nav('/login?reason=network_error');
-      }}
-    />
-  );
+  if (loading) return <div className="flex-1 h-screen bg-ohmega-dark flex flex-col items-center justify-center text-ohmega-green gap-4"><div className="w-12 h-12 border-4 border-ohmega-green border-t-transparent animate-spin rounded-full" /><p className="font-semibold tracking-widest text-sm uppercase">Lendo o osciloscópio...</p></div>;
 
   return (
-    <div className="min-h-screen bg-ohmega-dark text-white flex overflow-hidden">
-      <Sidebar isOpen={sidebar} onToggle={() => setSidebar(p => !p)} active="auditoria" profile={profile} />
-
+    <>
       <main className="flex-1 min-h-screen overflow-y-auto bg-[#121212]">
         <div className="p-4 md:p-8 max-w-5xl mx-auto">
           {/* Header */}
           <div className="mb-6 md:mb-8 animate-fade-in-up flex items-start justify-between gap-4 flex-wrap">
             <div className="flex items-center gap-3">
-              <button onClick={() => setSidebar(p => !p)} className="md:hidden p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition">
+              <button onClick={toggleSidebar} className="md:hidden p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition">
                 <Menu className="w-5 h-5" />
               </button>
               <div>
@@ -266,7 +233,7 @@ function Auditoria() {
           )}
         </div>
       </main>
-    </div>
+    </>
   );
 }
 

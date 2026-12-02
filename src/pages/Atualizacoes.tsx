@@ -1,8 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { authenticateSession, handleFailedAuthSession, signOutClean } from '../lib/auth';
-import Sidebar from '../components/Sidebar';
-import AuthErrorScreen from '../components/AuthErrorScreen';
+import { useEffect, type ReactNode } from 'react';
+import { useShell } from '../components/shellState';
 import { Sparkles, Wrench, Shield, TrendingUp, Menu } from 'lucide-react';
 import { changelog, LATEST_CHANGELOG_ID, type ChangelogType } from '../data/changelog';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
@@ -37,65 +34,26 @@ function formatDate(iso: string) {
 }
 
 export default function Atualizacoes() {
-  const navigate = useNavigate();
   useDocumentTitle('Atualizações');
-  const [profile, setProfile] = useState<any>(null);
-  const [authError, setAuthError] = useState<string | null>(null);
-  const [retryTick, setRetryTick] = useState(0);
-  const [isSidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 768);
+  const { toggleSidebar } = useShell();
 
+  // Marcar todos como vistos
   useEffect(() => {
-    let active = true;
-    authenticateSession({ blockPublic: true }).then(async (authResult) => {
-      if (!active) return;
-      if (authResult.status !== 'ok') {
-        const errMsg = await handleFailedAuthSession(authResult, navigate);
-        if (active && errMsg) setAuthError(errMsg);
-        return;
-      }
-      setAuthError(null);
-      setProfile(authResult.profile);
-    });
-
-    // Marcar todos como vistos
     localStorage.setItem('atualizacoes_last_seen', String(LATEST_CHANGELOG_ID));
-    return () => {
-      active = false;
-    };
-  }, [navigate, retryTick]);
-
-  if (authError) return (
-    <AuthErrorScreen
-      message={authError}
-      onRetry={() => {
-        setAuthError(null);
-        setRetryTick((t) => t + 1);
-      }}
-      onBackToLogin={async () => {
-        await signOutClean();
-        navigate('/login?reason=network_error');
-      }}
-    />
-  );
+  }, []);
 
   // Agrupar por versão
   const versions = [...new Set(changelog.map(e => e.version))];
 
   return (
-    <div className="flex h-screen bg-[#121212] overflow-hidden">
-      <Sidebar
-        isOpen={isSidebarOpen}
-        onToggle={() => setSidebarOpen(p => !p)}
-        active="atualizacoes"
-        profile={profile}
-      />
-
-      <main className="flex-1 overflow-y-auto">
+    <>
+      {/* h-screen: a página rola por dentro, com o cabeçalho fixo, e a Sidebar fica parada */}
+      <main className="flex-1 h-screen overflow-y-auto">
         {/* Header */}
         <div className="sticky top-0 z-10 bg-[#121212]/90 backdrop-blur-sm border-b border-gray-800 px-4 md:px-8 py-4 flex items-center gap-4">
           <button
             className="md:hidden text-gray-400 hover:text-white"
-            onClick={() => setSidebarOpen(p => !p)}
+            onClick={toggleSidebar}
           >
             <Menu className="w-5 h-5" />
           </button>
@@ -152,6 +110,6 @@ export default function Atualizacoes() {
           </p>
         </div>
       </main>
-    </div>
+    </>
   );
 }

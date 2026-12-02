@@ -1,9 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { authenticateSession, handleFailedAuthSession, signOutClean } from '../lib/auth';
-import Sidebar from '../components/Sidebar';
-import AuthErrorScreen from '../components/AuthErrorScreen';
+import { useProfile } from '../features/auth/useAuth';
+import { useShell } from '../components/shellState';
 import ToastContainer, { useToast } from '../components/Toast';
 import {
   Clock, BarChart3, Users, Download,
@@ -12,20 +11,11 @@ import {
 import { exportToCSV } from '../lib/csv';
 import { canManageHours } from '../lib/permissions';
 
-interface Profile {
-  id: string;
-  name: string;
-  role: string;
-  avatar_url: string | null;
-}
-
 export default function Horas() {
   const nav = useNavigate();
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const profile = useProfile();
+  const { toggleSidebar } = useShell();
   const [loading, setLoading] = useState(true);
-  const [authError, setAuthError] = useState<string | null>(null);
-  const [retryTick, setRetryTick] = useState(0);
-  const [sidebar, setSidebar] = useState(() => window.innerWidth >= 768);
   const { toasts, addToast, removeToast } = useToast();
 
   const [hourLogs, setHourLogs] = useState<any[]>([]);
@@ -36,17 +26,7 @@ export default function Horas() {
 
   useEffect(() => {
     let active = true;
-    authenticateSession({ blockPublic: true }).then(async (authResult) => {
-      if (!active) return;
-      if (authResult.status !== 'ok') {
-        const errMsg = await handleFailedAuthSession(authResult, nav);
-        if (active && errMsg) setAuthError(errMsg);
-        if (active) setLoading(false);
-        return;
-      }
-      setAuthError(null);
-      setProfile(authResult.profile as Profile);
-
+    (async () => {
       // Load projects for filter
       const { data: pData } = await supabase.from('projects').select('id, title').order('title');
       if (active) setProjects(pData ?? []);
@@ -66,11 +46,11 @@ export default function Horas() {
         setHourLogs(data ?? []);
         setLoading(false);
       }
-    });
+    })();
     return () => {
       active = false;
     };
-  }, [nav, retryTick]);
+  }, []);
 
   const exportCSV = () => {
     if (hourLogs.length === 0) return;
@@ -89,7 +69,7 @@ export default function Horas() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-ohmega-dark flex items-center justify-center">
+      <div className="flex-1 min-h-screen bg-ohmega-dark flex items-center justify-center">
         <div className="text-center">
           <Loader2 className="w-10 h-10 animate-spin text-ohmega-green mx-auto mb-4" />
           <h2 className="text-xl font-bold text-white tracking-widest">CARREGANDO DADOS...</h2>
@@ -98,26 +78,11 @@ export default function Horas() {
     );
   }
 
-  if (authError) return (
-    <AuthErrorScreen
-      message={authError}
-      onRetry={() => {
-        setLoading(true);
-        setAuthError(null);
-        setRetryTick((t) => t + 1);
-      }}
-      onBackToLogin={async () => {
-        await signOutClean();
-        nav('/login?reason=network_error');
-      }}
-    />
-  );
-
-  const canManage = canManageHours(profile?.role);
+  const canManage = canManageHours(profile.role);
 
   if (!canManage) {
     return (
-      <div className="min-h-screen bg-ohmega-dark text-white flex items-center justify-center p-4">
+      <div className="flex-1 min-h-screen bg-ohmega-dark text-white flex items-center justify-center p-4">
         <div className="text-center space-y-4 max-w-sm">
           <AlertTriangle className="w-16 h-16 text-yellow-500 mx-auto" />
           <h1 className="text-2xl font-bold">Acesso Restrito</h1>
@@ -143,15 +108,13 @@ export default function Horas() {
   }).filter(u => u.hours > 0).sort((a, b) => b.hours - a.hours);
 
   return (
-    <div className="min-h-screen bg-ohmega-dark text-white flex overflow-hidden">
-      <Sidebar isOpen={sidebar} onToggle={() => setSidebar(p => !p)} active="horas" profile={profile} />
-
+    <>
       <main className="flex-1 overflow-y-auto bg-[#121212]">
         <div className="max-w-6xl mx-auto p-4 md:p-8 space-y-6">
           {/* Header */}
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 animate-fade-in-up">
             <div className="flex items-center gap-3">
-              <button onClick={() => setSidebar(p => !p)} className="md:hidden p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition">
+              <button onClick={toggleSidebar} className="md:hidden p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition">
                 <Menu className="w-5 h-5" />
               </button>
               <div>
@@ -311,6 +274,6 @@ export default function Horas() {
       </main>
 
       <ToastContainer toasts={toasts} removeToast={removeToast} />
-    </div>
+    </>
   );
 }

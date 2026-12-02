@@ -42,14 +42,9 @@
       "count": 8
     }
   },
-  "src/pages/Atualizacoes.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/pages/Auditoria.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 5
+      "count": 4
     }
   },
   "src/pages/Comunicados.tsx": {
@@ -59,7 +54,7 @@
   },
   "src/pages/Dashboard.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 17
+      "count": 16
     },
     "prefer-const": {
       "count": 1
@@ -80,7 +75,7 @@
   },
   "src/pages/Profile.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 5
+      "count": 4
     }
   },
   "src/pages/ProjetoDetalhe.tsx": {

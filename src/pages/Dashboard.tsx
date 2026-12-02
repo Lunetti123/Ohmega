@@ -2,12 +2,11 @@ import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { supabase } from '../lib/supabase';
-import { authenticateSession, handleFailedAuthSession, signOutClean } from '../lib/auth';
+import { useProfile } from '../features/auth/useAuth';
 import { getMotivationalMessage } from '../lib/funMessages';
 import { getRoleLabel } from '../lib/permissions';
 import { changelog } from '../data/changelog';
-import Sidebar from '../components/Sidebar';
-import AuthErrorScreen from '../components/AuthErrorScreen';
+import { useShell } from '../components/shellState';
 import {
   Calendar as CalendarIcon, Bell, Search, Clock, Plus,
   ChevronLeft, ChevronRight, AlertCircle, CheckCircle, Menu,
@@ -74,10 +73,10 @@ function getRoleColor(role: string) {
 export default function Dashboard() {
   const navigate = useNavigate();
   useDocumentTitle('Visão Geral');
-  const [profile, setProfile]       = useState<any>(null);
+  const profile = useProfile();
+  const { toggleSidebar } = useShell();
+  const userId = profile.id;
   const [loading, setLoading]       = useState(true);
-  const [authError, setAuthError]   = useState<string | null>(null);
-  const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 768);
   const [rawEvents, setRawEvents]   = useState<any[]>([]);
   const [myEventMembers, setMyEventMembers] = useState<any[]>([]);
   const [allEventMembers, setAllEventMembers] = useState<any[]>([]);
@@ -92,18 +91,6 @@ export default function Dashboard() {
   const [showNotifPanel, setShowNotifPanel] = useState(false);
 
   const load = useCallback(async () => {
-    const authResult = await authenticateSession();
-    if (authResult.status !== 'ok') {
-      const errMsg = await handleFailedAuthSession(authResult, navigate);
-      if (errMsg) setAuthError(errMsg);
-      setLoading(false);
-      return;
-    }
-    setAuthError(null);
-
-    const { profile: up, userId } = authResult;
-    setProfile(up);
-
     const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
     const twoWeeksAgo = new Date(Date.now() - 14 * 86400000).toISOString();
 
@@ -152,7 +139,7 @@ export default function Dashboard() {
     if (todayLogsRes.data) setAllTodayLogs(todayLogsRes.data);
 
     setLoading(false);
-  }, [navigate]);
+  }, [userId]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- busca inicial: o setState roda depois do await
@@ -295,38 +282,21 @@ export default function Dashboard() {
   }, [allEventMembers]);
 
   if (loading) return (
-    <div className="h-screen bg-ohmega-dark flex flex-col items-center justify-center text-ohmega-green gap-4">
+    <div className="flex-1 h-screen bg-ohmega-dark flex flex-col items-center justify-center text-ohmega-green gap-4">
       <div className="w-12 h-12 border-4 border-ohmega-green border-t-transparent animate-spin rounded-full" />
       <p className="font-semibold tracking-widest text-sm uppercase">Energizando o sistema...</p>
     </div>
   );
 
-  if (authError) return (
-    <AuthErrorScreen
-      message={authError}
-      onRetry={() => {
-        setLoading(true);
-        setAuthError(null);
-        load();
-      }}
-      onBackToLogin={async () => {
-        await signOutClean();
-        navigate('/login?reason=network_error');
-      }}
-    />
-  );
-
   const roleName = getRoleLabel(profile?.role);
 
   return (
-    <div className="min-h-screen bg-ohmega-dark text-white flex overflow-hidden">
-      <Sidebar isOpen={sidebarOpen} onToggle={() => setSidebarOpen(p => !p)} active="dashboard" profile={profile} />
-
+    <>
       <main className="flex-1 flex flex-col min-h-screen overflow-y-auto bg-[#121212]">
         {/* Header */}
         <header className="h-16 md:h-20 bg-[#161616]/80 backdrop-blur-md border-b border-gray-800 flex items-center justify-between px-4 md:px-8 sticky top-0 z-10 flex-shrink-0">
           <div className="flex items-center gap-3">
-            <button onClick={() => setSidebarOpen(p => !p)} className="md:hidden p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition">
+            <button onClick={toggleSidebar} className="md:hidden p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition">
               <Menu className="w-5 h-5" />
             </button>
             <div className="hidden sm:flex items-center bg-[#121212] border border-gray-700 rounded-lg px-4 py-2 w-48 md:w-80 focus-within:border-ohmega-green transition">
@@ -883,7 +853,7 @@ export default function Dashboard() {
           )}
         </div>
       </main>
-    </div>
+    </>
   );
 }
 
