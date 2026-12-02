@@ -62,31 +62,32 @@ export function translateAuthError(errorMsg: string): string {
     return 'Não foi possível conectar ao servidor do Ohmega. Verifique sua internet ou se o projeto no Supabase está pausado por inatividade.';
   }
   if (msg.includes('invalid login credentials')) {
-    return 'E-mail ou senha incorretos. Confira maiúsculas/minúsculas ou use "Esqueceu a senha". ⚡';
+    return 'E-mail ou senha incorretos. Confira os dados ou use "Esqueci minha senha".';
   }
   if (msg.includes('user already registered')) {
-    return 'Esse e-mail já está na equipe! Tenta fazer o login.';
+    return 'Este e-mail já tem cadastro. Use "Entrar" ou recupere a senha.';
   }
   if (msg.includes('password should be')) {
-    return 'Essa senha é mais fraca que circuito aberto! Mínimo 6 caracteres.';
+    // O número é o mesmo que o Profile.tsx exige ao trocar a senha (6). Só vira 8 se os dois mudarem.
+    return 'A senha precisa ter pelo menos 6 caracteres.';
   }
   if (msg.includes('rate limit') || msg.includes('too many requests')) {
-    return 'Calma lá, engenheiro! Muitas tentativas. Espera uns segundinhos...';
+    return 'Muitas tentativas. Aguarde um minuto e tente de novo.';
   }
   if (
     msg.includes('validation failed') ||
     msg.includes('invalid email') ||
     msg.includes('unable to validate email')
   ) {
-    return 'Esse e-mail não parece válido. Confere aí!';
+    return 'O e-mail informado não é válido. Confira e tente de novo.';
   }
   if (msg.includes('email not confirmed')) {
-    return 'Você precisa confirmar o e-mail primeiro! Olha na sua caixa de entrada (e na pasta de spam).';
+    return 'Você precisa confirmar o e-mail antes de entrar. Procure a mensagem na caixa de entrada ou no spam.';
   }
   if (msg.includes('signup is disabled')) {
     return 'Novos cadastros estão temporariamente desabilitados pelo administrador.';
   }
-  return 'Algo deu curto-circuito no servidor. Tenta de novo! ⚡';
+  return 'Não foi possível concluir agora. Tente de novo; se continuar, avise a equipe de software.';
 }
 
 export function getAuthRedirectMessage(reason: string | null): string | null {

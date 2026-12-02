@@ -93,7 +93,40 @@ describe('auth helpers', () => {
     it('translates invalid credentials, unconfirmed email, and rate limit', () => {
       expect(translateAuthError('Invalid login credentials')).toContain('E-mail ou senha incorretos');
       expect(translateAuthError('Email not confirmed')).toContain('confirmar o e-mail');
-      expect(translateAuthError('Email rate limit exceeded')).toContain('Muitas tentativas');
+      expect(translateAuthError('Email rate limit exceeded')).toBe(
+        'Muitas tentativas. Aguarde um minuto e tente de novo.',
+      );
+    });
+
+    it('states the current minimum password length (6, the same Profile enforces)', () => {
+      expect(translateAuthError('Password should be at least 6 characters.')).toBe(
+        'A senha precisa ter pelo menos 6 caracteres.',
+      );
+    });
+
+    it('falls back to a message that says what to do and points to the software team', () => {
+      expect(translateAuthError('algo inesperado')).toBe(
+        'Não foi possível concluir agora. Tente de novo; se continuar, avise a equipe de software.',
+      );
+    });
+
+    it('keeps every message serious: no emoji, no jokes, no gendered address', () => {
+      const raw = [
+        'TypeError: Failed to fetch',
+        'Invalid login credentials',
+        'User already registered',
+        'Password should be at least 6 characters.',
+        'Email rate limit exceeded',
+        'Unable to validate email address: invalid format',
+        'Email not confirmed',
+        'Signup is disabled',
+        'algo inesperado',
+      ];
+      for (const msg of raw) {
+        const text = translateAuthError(msg);
+        expect(text).not.toMatch(/\p{Extended_Pictographic}/u);
+        expect(text).not.toMatch(/curto-circuito|circuito aberto|engenheiro|secret|calma lá/i);
+      }
     });
   });
 
@@ -104,6 +137,15 @@ describe('auth helpers', () => {
       expect(getAuthRedirectMessage('session_expired')).toContain('sessão expirou');
       expect(getAuthRedirectMessage('unknown')).toBeNull();
       expect(getAuthRedirectMessage(null)).toBeNull();
+    });
+
+    it('has no emoji or jokes in any redirect message', () => {
+      for (const reason of ['profile_missing', 'network_error', 'session_expired', 'config_error']) {
+        const text = getAuthRedirectMessage(reason) ?? '';
+        expect(text).toBeTruthy();
+        expect(text).not.toMatch(/\p{Extended_Pictographic}/u);
+        expect(text).not.toMatch(/curto-circuito|engenheiro|secret/i);
+      }
     });
   });
 
