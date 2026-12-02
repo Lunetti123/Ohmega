@@ -2,10 +2,12 @@ import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { supabase } from '../lib/supabase';
+import { authenticateSession, handleFailedAuthSession, signOutClean } from '../lib/auth';
 import { logAudit } from '../lib/audit';
 import { exportToCSV } from '../lib/csv';
 import { getErrorMessage } from '../lib/funMessages';
 import Sidebar from '../components/Sidebar';
+import AuthErrorScreen from '../components/AuthErrorScreen';
 import ToastContainer, { useToast } from '../components/Toast';
 import ConfirmModal from '../components/ConfirmModal';
 import AlmoxarifadoImportModal from '../components/AlmoxarifadoImportModal';
@@ -34,6 +36,7 @@ export default function Almoxarifado() {
 
   const [profile, setProfile]   = useState<any>(null);
   const [loading, setLoading]   = useState(true);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [sidebar, setSidebar]   = useState(() => window.innerWidth >= 768);
   const [items, setItems]       = useState<any[]>([]);
   const [search, setSearch]     = useState('');
@@ -46,13 +49,15 @@ export default function Almoxarifado() {
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
 
   const fetchAll = useCallback(async () => {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) { nav('/login'); return; }
-    const { data: up, error } = await supabase.from('users').select('*').eq('id', session.user.id).single();
-    if (error || !up) { await supabase.auth.signOut(); nav('/login'); return; }
-    if (up.role === 'public') { nav('/dashboard'); return; }
-    if (up.name === 'Usuário Sem Nome' || !up.name) up.name = session.user.email?.split('@')[0] ?? '';
-    setProfile(up);
+    const authResult = await authenticateSession({ blockPublic: true });
+    if (authResult.status !== 'ok') {
+      const errMsg = await handleFailedAuthSession(authResult, nav);
+      if (errMsg) setAuthError(errMsg);
+      setLoading(false);
+      return;
+    }
+    setAuthError(null);
+    setProfile(authResult.profile);
 
     const { data, error: err } = await supabase
       .from('inventory_items')
@@ -229,6 +234,21 @@ export default function Almoxarifado() {
       <div className="w-12 h-12 border-4 border-ohmega-green border-t-transparent animate-spin rounded-full" />
       <p className="font-semibold tracking-widest text-sm uppercase">Verificando o estoque de elétrons...</p>
     </div>
+  );
+
+  if (authError) return (
+    <AuthErrorScreen
+      message={authError}
+      onRetry={() => {
+        setLoading(true);
+        setAuthError(null);
+        fetchAll();
+      }}
+      onBackToLogin={async () => {
+        await signOutClean();
+        nav('/login?reason=network_error');
+      }}
+    />
   );
 
   return (

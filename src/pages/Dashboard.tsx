@@ -2,11 +2,13 @@ import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { supabase } from '../lib/supabase';
+import { authenticateSession, handleFailedAuthSession, signOutClean } from '../lib/auth';
 import { chatCompletionWithHistory } from '../lib/openai';
 import { getMotivationalMessage } from '../lib/funMessages';
 import { changelog } from '../data/changelog';
 import Sidebar from '../components/Sidebar';
 import SimpleMarkdown from '../components/SimpleMarkdown';
+import AuthErrorScreen from '../components/AuthErrorScreen';
 import {
   Calendar as CalendarIcon, Bell, Search, Clock, Plus,
   ChevronLeft, ChevronRight, AlertCircle, CheckCircle, Menu,
@@ -84,6 +86,7 @@ export default function Dashboard() {
   useDocumentTitle('Visão Geral');
   const [profile, setProfile]       = useState<any>(null);
   const [loading, setLoading]       = useState(true);
+  const [authError, setAuthError]   = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 768);
   const [rawEvents, setRawEvents]   = useState<any[]>([]);
   const [myEventMembers, setMyEventMembers] = useState<any[]>([]);
@@ -100,59 +103,70 @@ export default function Dashboard() {
   const [weeklyComparison, setWeeklyComparison] = useState<{ thisWeek: number; lastWeek: number } | null>(null);
   const [showNotifPanel, setShowNotifPanel] = useState(false);
 
-  useEffect(() => {
-    async function load() {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) { navigate('/login'); return; }
-
-      const { data: up, error } = await supabase.from('users').select('*').eq('id', session.user.id).single();
-      if (error || !up) { await supabase.auth.signOut(); navigate('/login'); return; }
-      if (up.name === 'Usuário Sem Nome' || !up.name) up.name = session.user.email?.split('@')[0] ?? '';
-      setProfile(up);
-
-      const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
-      const twoWeeksAgo = new Date(Date.now() - 14 * 86400000).toISOString();
-
-      const [evRes, emRes, emMyRes, auditRes, membersRes, tasksRes, projRes, todayLogsRes] = await Promise.all([
-        supabase.from('events').select('*').order('event_date', { ascending: true }),
-        supabase.from('event_members').select('*'),
-        supabase.from('event_members').select('*').eq('user_id', session.user.id),
-        supabase.from('audit_log').select('*').order('created_at', { ascending: false }).limit(10),
-        supabase.from('projects').select('id').eq('status', 'ativo'),
-        supabase.from('project_tasks').select('*, projects(title)').eq('assigned_to', session.user.id).neq('status', 'concluida').order('created_at', { ascending: false }),
-        supabase.from('projects').select('id, title, start_date, end_date, status, priority, cover_color'),
-        supabase.from('audit_log').select('user_name, action, details').gte('created_at', todayStart.toISOString()).order('created_at', { ascending: false }).limit(30),
-      ]);
-
-      // Comparação semanal: ações desta semana vs semana passada
-      const { data: twoWeeksData } = await supabase
-        .from('audit_log').select('created_at').eq('user_id', session.user.id).gte('created_at', twoWeeksAgo);
-      if (twoWeeksData) {
-        const weekAgoDate = new Date(Date.now() - 7 * 86400000);
-        const thisWeek = twoWeeksData.filter(r => new Date(r.created_at) >= weekAgoDate).length;
-        const lastWeek = twoWeeksData.length - thisWeek;
-        setWeeklyComparison({ thisWeek, lastWeek });
-      }
-
-      if (evRes.data) setRawEvents(evRes.data);
-      if (emRes.data) setAllEventMembers(emRes.data);
-      if (emMyRes.data) setMyEventMembers(emMyRes.data);
-      if (auditRes.data) setAuditLogs(auditRes.data);
-      if (membersRes.data) setActiveProjectCount(membersRes.data.length);
-
-      if (tasksRes.data) setMyTasks(tasksRes.data);
-
-      if (projRes.data) {
-        const map: Record<string, string> = {};
-        projRes.data.forEach((p: any) => { map[p.id] = p.title; });
-        setProjectsMap(map);
-        setProjects(projRes.data);
-      }
-
-      if (todayLogsRes.data) setAllTodayLogs(todayLogsRes.data);
-
+  const load = useCallback(async () => {
+    const authResult = await authenticateSession();
+    if (authResult.status !== 'ok') {
+      const errMsg = await handleFailedAuthSession(authResult, navigate);
+      if (errMsg) setAuthError(errMsg);
       setLoading(false);
+      return;
     }
+    setAuthError(null);
+
+    const { profile: up, userId } = authResult;
+    setProfile(up);
+
+    const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
+    const twoWeeksAgo = new Date(Date.now() - 14 * 86400000).toISOString();
+
+    const [evRes, emRes, emMyRes, auditRes, membersRes, tasksRes, projRes, todayLogsRes] = await Promise.all([
+      supabase.from('events').select('*').order('event_date', { ascending: true }),
+      supabase.from('event_members').select('*'),
+      supabase.from('event_members').select('*').eq('user_id', userId),
+      supabase.from('audit_log').select('*').order('created_at', { ascending: false }).limit(10),
+      supabase.from('projects').select('id').eq('status', 'ativo'),
+      supabase.from('project_tasks').select('*, projects(title)').neq('status', 'concluida').order('created_at', { ascending: false }),
+      supabase.from('projects').select('id, title, start_date, end_date, status, priority, cover_color'),
+      supabase.from('audit_log').select('user_name, action, details').gte('created_at', todayStart.toISOString()).order('created_at', { ascending: false }).limit(30),
+    ]);
+
+    // Comparação semanal: ações desta semana vs semana passada
+    const { data: twoWeeksData } = await supabase
+      .from('audit_log').select('created_at').eq('user_id', userId).gte('created_at', twoWeeksAgo);
+    if (twoWeeksData) {
+      const weekAgoDate = new Date(Date.now() - 7 * 86400000);
+      const thisWeek = twoWeeksData.filter(r => new Date(r.created_at) >= weekAgoDate).length;
+      const lastWeek = twoWeeksData.length - thisWeek;
+      setWeeklyComparison({ thisWeek, lastWeek });
+    }
+
+    if (evRes.data) setRawEvents(evRes.data);
+    if (emRes.data) setAllEventMembers(emRes.data);
+    if (emMyRes.data) setMyEventMembers(emMyRes.data);
+    if (auditRes.data) setAuditLogs(auditRes.data);
+    if (membersRes.data) setActiveProjectCount(membersRes.data.length);
+
+    if (tasksRes.data) {
+      const assignedToMe = tasksRes.data.filter((t: any) =>
+        t.assigned_to === userId ||
+        (Array.isArray(t.assigned_users) && t.assigned_users.some((u: any) => u?.id === userId)),
+      );
+      setMyTasks(assignedToMe);
+    }
+
+    if (projRes.data) {
+      const map: Record<string, string> = {};
+      projRes.data.forEach((p: any) => { map[p.id] = p.title; });
+      setProjectsMap(map);
+      setProjects(projRes.data);
+    }
+
+    if (todayLogsRes.data) setAllTodayLogs(todayLogsRes.data);
+
+    setLoading(false);
+  }, [navigate]);
+
+  useEffect(() => {
     load();
 
     // Realtime: atualiza feed de atividade ao vivo
@@ -164,7 +178,7 @@ export default function Dashboard() {
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
-  }, [navigate]);
+  }, [load]);
 
   const expandRecurring = () => {
     const exp: any[] = [];
@@ -314,6 +328,21 @@ export default function Dashboard() {
       <div className="w-12 h-12 border-4 border-ohmega-green border-t-transparent animate-spin rounded-full" />
       <p className="font-semibold tracking-widest text-sm uppercase">Energizando o sistema...</p>
     </div>
+  );
+
+  if (authError) return (
+    <AuthErrorScreen
+      message={authError}
+      onRetry={() => {
+        setLoading(true);
+        setAuthError(null);
+        load();
+      }}
+      onBackToLogin={async () => {
+        await signOutClean();
+        navigate('/login?reason=network_error');
+      }}
+    />
   );
 
   const roleName = getRoleName(profile?.role);

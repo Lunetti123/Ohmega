@@ -2,9 +2,11 @@ import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { supabase } from '../lib/supabase';
+import { authenticateSession, handleFailedAuthSession, signOutClean } from '../lib/auth';
 import { logAudit } from '../lib/audit';
 import { exportToCSV } from '../lib/csv';
 import Sidebar from '../components/Sidebar';
+import AuthErrorScreen from '../components/AuthErrorScreen';
 import ToastContainer, { useToast } from '../components/Toast';
 import ConfirmModal from '../components/ConfirmModal';
 import ConfirmDeleteWithInput from '../components/ConfirmDeleteWithInput';
@@ -45,6 +47,7 @@ export default function Membros() {
 
   const [profile, setProfile]   = useState<any>(null);
   const [loading, setLoading]   = useState(true);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [sidebar, setSidebar]   = useState(() => window.innerWidth >= 768);
   const [tab, setTab]           = useState<ActiveTab>('membros');
 
@@ -74,15 +77,17 @@ export default function Membros() {
   const [savingCargo, setSavingCargo]     = useState(false);
 
   const fetchAll = useCallback(async () => {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) { nav('/login'); return; }
-    const { data: up, error } = await supabase.from('users').select('*').eq('id', session.user.id).single();
-    if (error || !up) { await supabase.auth.signOut(); nav('/login'); return; }
-    if (up.name === 'Usuário Sem Nome' || !up.name) up.name = session.user.email?.split('@')[0] ?? '';
-
-    const canManage = ['admin', 'developer', 'professora', 'secretario'].includes(up.role);
-    if (!canManage) { nav('/dashboard'); return; }
-    setProfile(up);
+    const authResult = await authenticateSession({
+      allowedRoles: ['admin', 'developer', 'professora', 'secretario'],
+    });
+    if (authResult.status !== 'ok') {
+      const errMsg = await handleFailedAuthSession(authResult, nav);
+      if (errMsg) setAuthError(errMsg);
+      setLoading(false);
+      return;
+    }
+    setAuthError(null);
+    setProfile(authResult.profile);
 
     const [membersRes, teamsRes, teamMembersRes, rolesRes] = await Promise.all([
       supabase.from('users').select('*').order('created_at', { ascending: true }).limit(200),
@@ -292,6 +297,21 @@ export default function Membros() {
       <div className="w-12 h-12 border-4 border-ohmega-green border-t-transparent animate-spin rounded-full" />
       <p className="font-semibold tracking-widest text-sm uppercase">Identificando os condutores...</p>
     </div>
+  );
+
+  if (authError) return (
+    <AuthErrorScreen
+      message={authError}
+      onRetry={() => {
+        setLoading(true);
+        setAuthError(null);
+        fetchAll();
+      }}
+      onBackToLogin={async () => {
+        await signOutClean();
+        nav('/login?reason=network_error');
+      }}
+    />
   );
 
   return (

@@ -32,7 +32,7 @@ Execute `supabase/migrations/20260324_fix_inventory_items.sql` no SQL Editor do 
 - [ ] Decompor `Membros.tsx` (~740 linhas) em componentes menores
 
 ### Organização de Código
-- [ ] Extrair hook `useAuth` — padrão de autenticação repetido em todas as páginas
+- [x] Extrair autenticação centralizada (`src/lib/auth.ts` + `AuthErrorScreen`) — padrão repetido removido de todas as páginas e loops de logout silencioso corrigidos
 - [ ] Extrair constantes compartilhadas (CATS, PRIORITIES, STATUSES, ROLES) para `constants/`
 - [ ] Remover `any` dos estados das páginas — usar os tipos de `types/index.ts`
 

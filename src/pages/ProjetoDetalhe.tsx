@@ -2,10 +2,12 @@ import { useEffect, useState, useCallback, useRef } from 'react';
 import ActivityTimeline from '../components/ActivityTimeline';
 import { useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { authenticateSession, handleFailedAuthSession, signOutClean } from '../lib/auth';
 import { logAudit } from '../lib/audit';
 import { chatCompletionWithHistory } from '../lib/openai';
 import type { ChatMessage } from '../lib/openai';
 import Sidebar from '../components/Sidebar';
+import AuthErrorScreen from '../components/AuthErrorScreen';
 import ToastContainer, { useToast } from '../components/Toast';
 import ConfirmModal from '../components/ConfirmModal';
 import SimpleMarkdown from '../components/SimpleMarkdown';
@@ -289,6 +291,7 @@ export default function ProjetoDetalhe() {
 
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [sidebar, setSidebar] = useState(() => window.innerWidth >= 768);
   const [project, setProject] = useState<any>(null);
   const [tasks, setTasks] = useState<any[]>([]);
@@ -368,13 +371,15 @@ export default function ProjetoDetalhe() {
   const [editingStatus, setEditingStatus] = useState(false);
 
   const fetchAll = useCallback(async () => {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) { nav('/login'); return; }
-    const { data: up, error: upe } = await supabase.from('users').select('*').eq('id', session.user.id).single();
-    if (upe || !up) { await supabase.auth.signOut(); nav('/login'); return; }
-    if (up.role === 'public') { nav('/dashboard'); return; }
-    if (up.name === 'Usuário Sem Nome' || !up.name) up.name = session.user.email?.split('@')[0] ?? '';
-    setProfile(up);
+    const authResult = await authenticateSession({ blockPublic: true });
+    if (authResult.status !== 'ok') {
+      const errMsg = await handleFailedAuthSession(authResult, nav);
+      if (errMsg) setAuthError(errMsg);
+      setLoading(false);
+      return;
+    }
+    setAuthError(null);
+    setProfile(authResult.profile);
 
     const [projRes, tasksRes, membersRes, commentsRes, filesRes, usersRes, actsRes] = await Promise.all([
       supabase.from('projects').select('*').eq('id', id).single(),
@@ -889,6 +894,21 @@ export default function ProjetoDetalhe() {
       <div className="w-12 h-12 border-4 border-ohmega-green border-t-transparent animate-spin rounded-full" />
       <p className="font-semibold tracking-widest text-sm uppercase">Carregando o projeto...</p>
     </div>
+  );
+
+  if (authError) return (
+    <AuthErrorScreen
+      message={authError}
+      onRetry={() => {
+        setLoading(true);
+        setAuthError(null);
+        fetchAll();
+      }}
+      onBackToLogin={async () => {
+        await signOutClean();
+        nav('/login?reason=network_error');
+      }}
+    />
   );
 
   const completedTasks = tasks.filter(t => t.status === 'concluida').length;

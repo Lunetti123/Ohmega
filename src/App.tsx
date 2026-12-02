@@ -1,7 +1,8 @@
 import { useEffect, useState, lazy, Suspense } from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, useNavigate } from 'react-router-dom';
 import { AIProvider } from './lib/AIContext';
 import { supabase } from './lib/supabase';
+import { useProfileStore } from './stores/useProfileStore';
 import ErrorBoundary from './components/ErrorBoundary';
 import AIAssistantPanel from './components/AIAssistantPanel';
 import AIFloatingButton from './components/AIFloatingButton';
@@ -35,18 +36,38 @@ function PageLoader() {
 
 function App() {
   const [cmdOpen, setCmdOpen] = useState(false);
+  const navigate = useNavigate();
 
-  // Sincroniza o email do auth com a tabela users (necessário para notificações por email)
+  // Sincroniza o email do auth com a tabela users e trata eventos de recuperação/logout
   useEffect(() => {
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.user?.email) {
-        supabase.from('users').update({ email: session.user.email }).eq('id', session.user.id);
+    } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (event === 'SIGNED_OUT') {
+        useProfileStore.getState().clearProfile();
+        return;
+      }
+
+      if (event === 'PASSWORD_RECOVERY') {
+        navigate('/profile?recovery=1');
+      }
+
+      if (
+        session?.user?.email &&
+        (event === 'SIGNED_IN' || event === 'USER_UPDATED' || event === 'INITIAL_SESSION')
+      ) {
+        try {
+          await supabase
+            .from('users')
+            .update({ email: session.user.email })
+            .eq('id', session.user.id);
+        } catch {
+          // Falha não-crítica de sincronização em segundo plano
+        }
       }
     });
     return () => subscription.unsubscribe();
-  }, []);
+  }, [navigate]);
 
   // Ctrl+K / Cmd+K para abrir a paleta de comandos
   useEffect(() => {

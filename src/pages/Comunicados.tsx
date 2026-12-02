@@ -5,8 +5,10 @@ import { useKeyPress } from '../hooks/useKeyPress';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { authenticateSession, handleFailedAuthSession, signOutClean } from '../lib/auth';
 import { logAudit } from '../lib/audit';
 import Sidebar from '../components/Sidebar';
+import AuthErrorScreen from '../components/AuthErrorScreen';
 import ToastContainer, { useToast } from '../components/Toast';
 import ConfirmModal from '../components/ConfirmModal';
 import { useAI } from '../lib/AIContext';
@@ -56,6 +58,7 @@ export default function Comunicados() {
 
   const [profile, setProfile]       = useState<any>(null);
   const [loading, setLoading]       = useState(true);
+  const [authError, setAuthError]   = useState<string | null>(null);
   const [sidebar, setSidebar]       = useState(() => window.innerWidth >= 768);
   const [items, setItems]           = useState<any[]>([]);
   const [showModal, setShowModal]   = useState(false);
@@ -83,13 +86,15 @@ export default function Comunicados() {
   }, [pendingFormFill, showModal, clearFormFill, addToast]);
 
   const fetchAll = useCallback(async () => {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) { nav('/login'); return; }
-    const { data: up, error } = await supabase.from('users').select('*').eq('id', session.user.id).single();
-    if (error || !up) { await supabase.auth.signOut(); nav('/login'); return; }
-    if (up.role === 'public') { nav('/dashboard'); return; }
-    if (up.name === 'Usuário Sem Nome' || !up.name) up.name = session.user.email?.split('@')[0] ?? '';
-    setProfile(up);
+    const authResult = await authenticateSession({ blockPublic: true });
+    if (authResult.status !== 'ok') {
+      const errMsg = await handleFailedAuthSession(authResult, nav);
+      if (errMsg) setAuthError(errMsg);
+      setLoading(false);
+      return;
+    }
+    setAuthError(null);
+    setProfile(authResult.profile);
 
     const { data, error: err } = await supabase
       .from('comunicados')
@@ -243,6 +248,21 @@ export default function Comunicados() {
       <div className="w-12 h-12 border-4 border-ohmega-green border-t-transparent animate-spin rounded-full" />
       <p className="font-semibold tracking-widest text-sm uppercase">Sintonizando o canal...</p>
     </div>
+  );
+
+  if (authError) return (
+    <AuthErrorScreen
+      message={authError}
+      onRetry={() => {
+        setLoading(true);
+        setAuthError(null);
+        fetchAll();
+      }}
+      onBackToLogin={async () => {
+        await signOutClean();
+        nav('/login?reason=network_error');
+      }}
+    />
   );
 
   return (

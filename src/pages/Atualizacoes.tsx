@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { supabase } from '../lib/supabase';
+import { authenticateSession, handleFailedAuthSession, signOutClean } from '../lib/auth';
 import Sidebar from '../components/Sidebar';
+import AuthErrorScreen from '../components/AuthErrorScreen';
 import { Sparkles, Wrench, Shield, TrendingUp, Menu } from 'lucide-react';
 import { changelog, LATEST_CHANGELOG_ID, type ChangelogType } from '../data/changelog';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
@@ -39,23 +40,43 @@ export default function Atualizacoes() {
   const navigate = useNavigate();
   useDocumentTitle('Atualizações');
   const [profile, setProfile] = useState<any>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [retryTick, setRetryTick] = useState(0);
   const [isSidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 768);
 
   useEffect(() => {
-    async function load() {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) { navigate('/login'); return; }
-
-      const { data } = await supabase.from('users').select('*').eq('id', session.user.id).single();
-      if (!data) { navigate('/login'); return; }
-      if (data.role === 'public') { navigate('/dashboard'); return; }
-      setProfile(data);
-    }
-    load();
+    let active = true;
+    authenticateSession({ blockPublic: true }).then(async (authResult) => {
+      if (!active) return;
+      if (authResult.status !== 'ok') {
+        const errMsg = await handleFailedAuthSession(authResult, navigate);
+        if (active && errMsg) setAuthError(errMsg);
+        return;
+      }
+      setAuthError(null);
+      setProfile(authResult.profile);
+    });
 
     // Marcar todos como vistos
     localStorage.setItem('atualizacoes_last_seen', String(LATEST_CHANGELOG_ID));
-  }, [navigate]);
+    return () => {
+      active = false;
+    };
+  }, [navigate, retryTick]);
+
+  if (authError) return (
+    <AuthErrorScreen
+      message={authError}
+      onRetry={() => {
+        setAuthError(null);
+        setRetryTick((t) => t + 1);
+      }}
+      onBackToLogin={async () => {
+        await signOutClean();
+        navigate('/login?reason=network_error');
+      }}
+    />
+  );
 
   // Agrupar por versão
   const versions = [...new Set(changelog.map(e => e.version))];

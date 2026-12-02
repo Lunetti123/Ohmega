@@ -1,6 +1,9 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { authenticateSession, handleFailedAuthSession, signOutClean } from '../lib/auth';
 import Sidebar from '../components/Sidebar';
+import AuthErrorScreen from '../components/AuthErrorScreen';
 import ToastContainer, { useToast } from '../components/Toast';
 import {
   Clock, BarChart3, Users, Download,
@@ -16,8 +19,11 @@ interface Profile {
 }
 
 export default function Horas() {
+  const nav = useNavigate();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [retryTick, setRetryTick] = useState(0);
   const [sidebar, setSidebar] = useState(() => window.innerWidth >= 768);
   const { toasts, addToast, removeToast } = useToast();
 
@@ -28,46 +34,42 @@ export default function Horas() {
   const [allUsers, setAllUsers] = useState<any[]>([]);
 
   useEffect(() => {
-    checkAuth();
-  }, []);
-
-  async function checkAuth() {
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) {
-        window.location.href = '/login';
+    let active = true;
+    authenticateSession({ blockPublic: true }).then(async (authResult) => {
+      if (!active) return;
+      if (authResult.status !== 'ok') {
+        const errMsg = await handleFailedAuthSession(authResult, nav);
+        if (active && errMsg) setAuthError(errMsg);
+        if (active) setLoading(false);
         return;
       }
-      const { data: pData } = await supabase.from('users').select('*').eq('id', session.user.id).single();
-      setProfile(pData);
-      
-      await loadData();
-    } catch (e) {
-      console.error(e);
-      window.location.href = '/login';
-    }
-  }
+      setAuthError(null);
+      setProfile(authResult.profile as Profile);
 
-  async function loadData() {
-    setLoading(true);
-    // Load projects for filter
-    const { data: pData } = await supabase.from('projects').select('id, title').order('title');
-    setProjects(pData ?? []);
+      // Load projects for filter
+      const { data: pData } = await supabase.from('projects').select('id, title').order('title');
+      if (active) setProjects(pData ?? []);
 
-    // Load users
-    const { data: uData } = await supabase.from('users').select('id, name, avatar_url').order('name');
-    setAllUsers(uData ?? []);
+      // Load users
+      const { data: uData } = await supabase.from('users').select('id, name, avatar_url').order('name');
+      if (active) setAllUsers(uData ?? []);
 
-    // Load logs
-    const { data } = await supabase
-      .from('hour_logs')
-      .select('*, projects(title)')
-      .order('log_date', { ascending: false })
-      .order('created_at', { ascending: false });
-    
-    setHourLogs(data ?? []);
-    setLoading(false);
-  }
+      // Load logs
+      const { data } = await supabase
+        .from('hour_logs')
+        .select('*, projects(title)')
+        .order('log_date', { ascending: false })
+        .order('created_at', { ascending: false });
+
+      if (active) {
+        setHourLogs(data ?? []);
+        setLoading(false);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [nav, retryTick]);
 
   const exportCSV = () => {
     if (hourLogs.length === 0) return;
@@ -95,6 +97,21 @@ export default function Horas() {
     );
   }
 
+  if (authError) return (
+    <AuthErrorScreen
+      message={authError}
+      onRetry={() => {
+        setLoading(true);
+        setAuthError(null);
+        setRetryTick((t) => t + 1);
+      }}
+      onBackToLogin={async () => {
+        await signOutClean();
+        nav('/login?reason=network_error');
+      }}
+    />
+  );
+
   const canManage = ['admin', 'developer', 'secretario', 'professora'].includes(profile?.role || '');
 
   if (!canManage) {
@@ -104,7 +121,7 @@ export default function Horas() {
           <AlertTriangle className="w-16 h-16 text-yellow-500 mx-auto" />
           <h1 className="text-2xl font-bold">Acesso Restrito</h1>
           <p className="text-gray-400">Apenas administradores e secretariado podem acessar a gestão de horas geral.</p>
-          <button onClick={() => window.location.href = '/dashboard'} className="px-6 py-2 bg-gray-800 rounded-xl hover:bg-gray-700 transition">Voltar ao Dashboard</button>
+          <button onClick={() => nav('/dashboard')} className="px-6 py-2 bg-gray-800 rounded-xl hover:bg-gray-700 transition">Voltar ao Dashboard</button>
         </div>
       </div>
     );

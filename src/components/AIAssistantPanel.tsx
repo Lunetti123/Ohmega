@@ -178,20 +178,37 @@ export default function AIAssistantPanel() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef    = useRef<HTMLTextAreaElement>(null);
 
-  // Carregar perfil + projetos + membros para contexto
+  // Carregar perfil + projetos + membros para contexto (e atualizar após login/logout)
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (!session) return;
-      supabase.from('users').select('*').eq('id', session.user.id).single().then(({ data }) => {
-        if (data) setProfile(data);
+    const loadContext = () => {
+      supabase.auth.getSession().then(({ data: { session } }) => {
+        if (!session) {
+          setProfile(null);
+          return;
+        }
+        supabase.from('users').select('*').eq('id', session.user.id).maybeSingle().then(({ data }) => {
+          if (data) setProfile(data);
+        });
+        supabase.from('projects').select('id,title,status,type').order('created_at', { ascending: false }).limit(20).then(({ data }) => {
+          if (data) setProjects(data);
+        });
+        supabase.from('users').select('id,name,role').not('role', 'eq', 'public').order('name').then(({ data }) => {
+          if (data) setAllMembers(data);
+        });
       });
+    };
+
+    loadContext();
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session) {
+        loadContext();
+      } else {
+        setProfile(null);
+        setSessions([]);
+        setMessages([]);
+      }
     });
-    supabase.from('projects').select('id,title,status,type').order('created_at', { ascending: false }).limit(20).then(({ data }) => {
-      if (data) setProjects(data);
-    });
-    supabase.from('users').select('id,name,role').not('role', 'eq', 'public').order('name').then(({ data }) => {
-      if (data) setAllMembers(data);
-    });
+    return () => subscription.unsubscribe();
   }, []);
 
   const loadSessions = useCallback(async () => {

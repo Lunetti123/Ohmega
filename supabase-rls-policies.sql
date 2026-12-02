@@ -24,21 +24,40 @@ ALTER TABLE team_members      ENABLE ROW LEVEL SECURITY;
 CREATE OR REPLACE FUNCTION public.get_my_role()
 RETURNS text AS $$
   SELECT role FROM public.users WHERE id = auth.uid();
-$$ LANGUAGE sql SECURITY DEFINER STABLE;
+$$ LANGUAGE sql SECURITY DEFINER STABLE SET search_path = public;
+
+REVOKE ALL ON FUNCTION public.get_my_role() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_my_role() TO authenticated;
 
 
 -- ── 3. POLÍTICAS — users ─────────────────────────────────────────────
 
-DROP POLICY IF EXISTS "users: autenticados podem ler"   ON users;
-DROP POLICY IF EXISTS "users: editar proprio perfil"    ON users;
+DROP POLICY IF EXISTS "insert_users"                     ON users;
+DROP POLICY IF EXISTS "select_users"                     ON users;
+DROP POLICY IF EXISTS "update_own_profile"               ON users;
+DROP POLICY IF EXISTS "users_update_role"                ON users;
+DROP POLICY IF EXISTS "users: autenticados podem ler"    ON users;
+DROP POLICY IF EXISTS "users: criar proprio perfil"      ON users;
+DROP POLICY IF EXISTS "users: editar proprio perfil"     ON users;
+DROP POLICY IF EXISTS "users: admin altera cargo"        ON users;
 
 CREATE POLICY "users: autenticados podem ler"
-  ON users FOR SELECT
-  USING (auth.role() = 'authenticated');
+  ON users FOR SELECT TO authenticated
+  USING (true);
+
+CREATE POLICY "users: criar proprio perfil"
+  ON users FOR INSERT TO authenticated
+  WITH CHECK (id = (select auth.uid()) AND role = 'public');
 
 CREATE POLICY "users: editar proprio perfil"
-  ON users FOR UPDATE
-  USING (id = auth.uid());
+  ON users FOR UPDATE TO authenticated
+  USING (id = (select auth.uid()))
+  WITH CHECK (id = (select auth.uid()) AND role IS NOT DISTINCT FROM get_my_role());
+
+CREATE POLICY "users: admin altera cargo"
+  ON users FOR UPDATE TO authenticated
+  USING (get_my_role() IN ('admin', 'developer', 'professora', 'secretario'))
+  WITH CHECK (get_my_role() IN ('admin', 'developer', 'professora', 'secretario'));
 
 
 -- ── 4. POLÍTICAS — comunicados ───────────────────────────────────────

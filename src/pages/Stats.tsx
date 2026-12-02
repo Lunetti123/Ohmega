@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { supabase } from '../lib/supabase';
+import { authenticateSession, handleFailedAuthSession, signOutClean } from '../lib/auth';
 import Sidebar from '../components/Sidebar';
+import AuthErrorScreen from '../components/AuthErrorScreen';
 import { TrendingUp, Zap, Users, MessageSquare, Clock, DollarSign, BarChart3, Cpu, Menu, Download } from 'lucide-react';
 import * as XLSX from 'xlsx';
 
@@ -24,6 +26,8 @@ export default function Stats() {
   useDocumentTitle('Estatísticas');
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [retryTick, setRetryTick] = useState(0);
   const [sidebar, setSidebar] = useState(() => window.innerWidth >= 768);
 
   const [usage, setUsage] = useState<any[]>([]);
@@ -31,13 +35,17 @@ export default function Stats() {
   const [msgCounts, setMsgCounts] = useState({ user: 0, assistant: 0 });
 
   useEffect(() => {
-    async function load() {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) { nav('/login'); return; }
-      const { data: up } = await supabase.from('users').select('*').eq('id', session.user.id).single();
-      if (!up || up.role !== 'developer') { nav('/dashboard'); return; }
-      if (up.name === 'Usuário Sem Nome' || !up.name) up.name = session.user.email?.split('@')[0] ?? '';
-      setProfile(up);
+    let active = true;
+    authenticateSession({ allowedRoles: ['developer'] }).then(async (authResult) => {
+      if (!active) return;
+      if (authResult.status !== 'ok') {
+        const errMsg = await handleFailedAuthSession(authResult, nav);
+        if (active && errMsg) setAuthError(errMsg);
+        if (active) setLoading(false);
+        return;
+      }
+      setAuthError(null);
+      setProfile(authResult.profile);
 
       const [usageRes, sessionsRes, userMsgsRes, asMsgsRes] = await Promise.all([
         supabase.from('ai_usage').select('*').order('created_at', { ascending: false }),
@@ -46,23 +54,41 @@ export default function Stats() {
         supabase.from('ai_messages').select('id', { count: 'exact' }).eq('role', 'assistant'),
       ]);
 
-      if (usageRes.data) setUsage(usageRes.data);
-      if (sessionsRes.data) setSessions(sessionsRes.data);
-      setMsgCounts({
-        user: userMsgsRes.count ?? 0,
-        assistant: asMsgsRes.count ?? 0,
-      });
-
-      setLoading(false);
-    }
-    load();
-  }, [nav]);
+      if (active) {
+        if (usageRes.data) setUsage(usageRes.data);
+        if (sessionsRes.data) setSessions(sessionsRes.data);
+        setMsgCounts({
+          user: userMsgsRes.count ?? 0,
+          assistant: asMsgsRes.count ?? 0,
+        });
+        setLoading(false);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [nav, retryTick]);
 
   if (loading) return (
     <div className="h-screen bg-ohmega-dark flex flex-col items-center justify-center text-ohmega-green gap-4">
       <div className="w-12 h-12 border-4 border-ohmega-green border-t-transparent animate-spin rounded-full" />
       <p className="font-semibold tracking-widest text-sm uppercase">Calculando os circuitos...</p>
     </div>
+  );
+
+  if (authError) return (
+    <AuthErrorScreen
+      message={authError}
+      onRetry={() => {
+        setLoading(true);
+        setAuthError(null);
+        setRetryTick((t) => t + 1);
+      }}
+      onBackToLogin={async () => {
+        await signOutClean();
+        nav('/login?reason=network_error');
+      }}
+    />
   );
 
   // Métricas computadas

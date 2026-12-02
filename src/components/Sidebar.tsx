@@ -6,6 +6,7 @@ import {
   User as UserIcon, Clock
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { signOutClean } from '../lib/auth';
 import { useNotificationStore } from '../stores/useNotificationStore';
 
 export type ActivePage =
@@ -99,7 +100,7 @@ export default function Sidebar({ isOpen, onToggle, active, profile, comunicados
   }, [active]);
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    await signOutClean();
     navigate('/');
   };
 

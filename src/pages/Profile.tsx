@@ -1,9 +1,17 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { supabase } from '../lib/supabase';
+import {
+  authenticateSession,
+  handleFailedAuthSession,
+  isPasswordRecoveryUrl,
+  signOutClean,
+} from '../lib/auth';
+import { useProfileStore } from '../stores/useProfileStore';
 import { logAudit } from '../lib/audit';
 import Sidebar from '../components/Sidebar';
+import AuthErrorScreen from '../components/AuthErrorScreen';
 import {
   Save, Camera, Lock, User as UserIcon, Mail, Shield, CalendarDays,
   Bell, BellOff, BellRing, Menu, Loader2,
@@ -20,6 +28,8 @@ function Profile() {
   useDocumentTitle('Meu Perfil');
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [isRecoveryMode, setIsRecoveryMode] = useState(() => isPasswordRecoveryUrl());
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [isError, setIsError] = useState(false);
@@ -46,65 +56,57 @@ function Profile() {
   const [notifMsg, setNotifMsg] = useState('');
 
   // Seção de troca de senha
-  const [showPasswordSection, setShowPasswordSection] = useState(false);
+  const [showPasswordSection, setShowPasswordSection] = useState(() => isPasswordRecoveryUrl());
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [passwordMessage, setPasswordMessage] = useState('');
   const [passwordIsError, setPasswordIsError] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
 
-  useEffect(() => {
-    async function fetchUser() {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) {
-        navigate('/login');
-        return;
-      }
-
-      setUserEmail(session.user.email || '');
-
-      const { data: userProfile, error } = await supabase
-        .from('users')
-        .select('*')
-        .eq('id', session.user.id)
-        .single();
-
-      if (error || !userProfile) {
-        // Sessão expirada ou usuário não existe mais no banco
-        await supabase.auth.signOut();
-        navigate('/login');
-        return;
-      }
-
-      let displayName = userProfile.name;
-      if (displayName === 'Usuário Sem Nome' || !displayName) {
-        displayName = session.user.email?.split('@')[0] || '';
-      }
-      setProfile(userProfile);
-      setName(displayName);
-      setOriginalName(displayName);
-      setAvatarUrl(userProfile.avatar_url || '');
-      setJoinedProjectAt(userProfile.joined_project_at || '');
-      setOriginalJoined(userProfile.joined_project_at || '');
-      setEmailNotif(userProfile.notif_email ?? false);
-
-      // Estado atual do push (com timeout para não travar se SW não estiver registrado)
-      setPushPermission(getPushPermission());
-      try {
-        const pushCheck = Promise.race([
-          hasPushSubscription(),
-          new Promise<boolean>(resolve => setTimeout(() => resolve(false), 3000)),
-        ]);
-        const active = await pushCheck;
-        setPushActive(active);
-      } catch {
-        setPushActive(false);
-      }
-
+  const fetchUser = useCallback(async () => {
+    const authResult = await authenticateSession();
+    if (authResult.status !== 'ok') {
+      const errMsg = await handleFailedAuthSession(authResult, navigate);
+      if (errMsg) setAuthError(errMsg);
       setLoading(false);
+      return;
     }
-    fetchUser();
+    setAuthError(null);
+
+    const userProfile = authResult.profile;
+    setUserEmail(userProfile.email || '');
+    setProfile(userProfile);
+    setName(userProfile.name);
+    setOriginalName(userProfile.name);
+    setAvatarUrl(userProfile.avatar_url || '');
+    setJoinedProjectAt(userProfile.joined_project_at || '');
+    setOriginalJoined(userProfile.joined_project_at || '');
+    setEmailNotif(userProfile.notif_email ?? false);
+
+    if (isPasswordRecoveryUrl()) {
+      setIsRecoveryMode(true);
+      setShowPasswordSection(true);
+    }
+
+    // Estado atual do push (com timeout para não travar se SW não estiver registrado)
+    setPushPermission(getPushPermission());
+    try {
+      const pushCheck = Promise.race([
+        hasPushSubscription(),
+        new Promise<boolean>(resolve => setTimeout(() => resolve(false), 3000)),
+      ]);
+      const active = await pushCheck;
+      setPushActive(active);
+    } catch {
+      setPushActive(false);
+    }
+
+    setLoading(false);
   }, [navigate]);
+
+  useEffect(() => {
+    fetchUser();
+  }, [fetchUser]);
 
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -175,6 +177,7 @@ function Profile() {
 
       if (error) throw error;
       setProfile({ ...profile, ...updateData });
+      useProfileStore.getState().updateProfile(updateData);
       setOriginalName(name);
       setOriginalJoined(joinedProjectAt);
       setIsError(false);
@@ -312,6 +315,21 @@ function Profile() {
     </div>
   );
 
+  if (authError) return (
+    <AuthErrorScreen
+      message={authError}
+      onRetry={() => {
+        setLoading(true);
+        setAuthError(null);
+        fetchUser();
+      }}
+      onBackToLogin={async () => {
+        await signOutClean();
+        navigate('/login?reason=network_error');
+      }}
+    />
+  );
+
   const roleBadge = getRoleBadge(profile?.role);
 
   return (
@@ -321,6 +339,13 @@ function Profile() {
       {/* Main */}
       <main className="flex-1 min-h-screen overflow-y-auto bg-[#121212]">
         <div className="max-w-4xl mx-auto p-4 md:p-8">
+
+          {isRecoveryMode && (
+            <div className="mb-6 p-4 rounded-2xl bg-yellow-500/10 border border-yellow-500/30 text-yellow-300 text-sm">
+              🔐 <strong>Recuperação de senha ativa:</strong> role até a seção{' '}
+              <strong>Trocar Senha Ultra Secreta</strong> abaixo para definir sua nova senha.
+            </div>
+          )}
 
           <div className="mb-6 md:mb-8 flex items-center gap-3">
             <button onClick={() => setSidebarOpen(p => !p)} className="md:hidden p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition">

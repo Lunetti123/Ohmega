@@ -1,0 +1,273 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+const {
+  mockGetSession,
+  mockSignOut,
+  mockFrom,
+  mockMaybeSingleSelect,
+  mockMaybeSingleUpsert,
+} = vi.hoisted(() => {
+  const mockMaybeSingleSelect = vi.fn();
+  const mockMaybeSingleUpsert = vi.fn();
+  const mockEq = vi.fn(() => ({ maybeSingle: mockMaybeSingleSelect }));
+  const mockSelect = vi.fn(() => ({ eq: mockEq }));
+  const mockUpsertSelect = vi.fn(() => ({ maybeSingle: mockMaybeSingleUpsert }));
+  const mockUpsert = vi.fn(() => ({ select: mockUpsertSelect }));
+  const mockFrom = vi.fn(() => ({
+    select: mockSelect,
+    upsert: mockUpsert,
+  }));
+
+  return {
+    mockGetSession: vi.fn(),
+    mockSignOut: vi.fn(),
+    mockFrom,
+    mockMaybeSingleSelect,
+    mockMaybeSingleUpsert,
+  };
+});
+
+vi.mock('../lib/supabase', () => ({
+  isSupabaseConfigured: true,
+  supabase: {
+    auth: {
+      getSession: mockGetSession,
+      signOut: mockSignOut,
+    },
+    from: mockFrom,
+  },
+}));
+
+import {
+  normalizeEmail,
+  extractErrorMessage,
+  isNetworkOrServerOfflineError,
+  translateAuthError,
+  getAuthRedirectMessage,
+  hasUrlAuthParams,
+  isPasswordRecoveryUrl,
+  resolveUserProfile,
+  authenticateSession,
+  handleFailedAuthSession,
+  signOutClean,
+} from '../lib/auth';
+import { useProfileStore } from '../stores/useProfileStore';
+
+describe('auth helpers', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useProfileStore.getState().clearProfile();
+  });
+
+  describe('normalizeEmail', () => {
+    it('trims whitespace and lowercases email', () => {
+      expect(normalizeEmail('  LucasCites2@Gmail.COM  ')).toBe('lucascites2@gmail.com');
+    });
+  });
+
+  describe('extractErrorMessage', () => {
+    it('extracts string errors and Error/object messages', () => {
+      expect(extractErrorMessage('direct error')).toBe('direct error');
+      expect(extractErrorMessage(new Error('Failed to fetch'))).toBe('Failed to fetch');
+      expect(extractErrorMessage({ message: 'AuthApiError' })).toBe('AuthApiError');
+      expect(extractErrorMessage(null)).toBe('');
+    });
+  });
+
+  describe('isNetworkOrServerOfflineError', () => {
+    it('detects fetch/DNS/network failures', () => {
+      expect(isNetworkOrServerOfflineError('TypeError: Failed to fetch')).toBe(true);
+      expect(isNetworkOrServerOfflineError('net::ERR_NAME_NOT_RESOLVED')).toBe(true);
+      expect(isNetworkOrServerOfflineError('NetworkError when attempting to fetch resource')).toBe(true);
+      expect(isNetworkOrServerOfflineError('Invalid login credentials')).toBe(false);
+    });
+  });
+
+  describe('translateAuthError', () => {
+    it('translates network errors with Supabase paused hint', () => {
+      const msg = translateAuthError('TypeError: Failed to fetch');
+      expect(msg).toContain('Supabase');
+      expect(msg).toContain('pausado');
+    });
+
+    it('translates invalid credentials, unconfirmed email, and rate limit', () => {
+      expect(translateAuthError('Invalid login credentials')).toContain('E-mail ou senha incorretos');
+      expect(translateAuthError('Email not confirmed')).toContain('confirmar o e-mail');
+      expect(translateAuthError('Email rate limit exceeded')).toContain('Muitas tentativas');
+    });
+  });
+
+  describe('getAuthRedirectMessage', () => {
+    it('returns explicit messages for known redirect reasons', () => {
+      expect(getAuthRedirectMessage('profile_missing')).toContain('tabela users');
+      expect(getAuthRedirectMessage('network_error')).toContain('falha de conexão');
+      expect(getAuthRedirectMessage('session_expired')).toContain('sessão expirou');
+      expect(getAuthRedirectMessage('unknown')).toBeNull();
+      expect(getAuthRedirectMessage(null)).toBeNull();
+    });
+  });
+
+  describe('URL auth & recovery detection', () => {
+    it('detects recovery and PKCE params in window.location', () => {
+      window.history.replaceState({}, '', '/profile?recovery=1');
+      expect(isPasswordRecoveryUrl()).toBe(true);
+      expect(hasUrlAuthParams()).toBe(false);
+
+      window.history.replaceState({}, '', '/profile?code=abc123#type=recovery');
+      expect(isPasswordRecoveryUrl()).toBe(true);
+      expect(hasUrlAuthParams()).toBe(true);
+
+      window.history.replaceState({}, '', '/dashboard');
+      expect(isPasswordRecoveryUrl()).toBe(false);
+      expect(hasUrlAuthParams()).toBe(false);
+    });
+  });
+
+  describe('resolveUserProfile', () => {
+    it('returns normalized profile and updates profile store when user exists', async () => {
+      mockMaybeSingleSelect.mockResolvedValueOnce({
+        data: {
+          id: 'u-1',
+          name: 'Usuário Sem Nome',
+          email: 'lucas@ohmega.dev',
+          role: 'admin',
+          avatar_url: null,
+          joined_project_at: null,
+          notif_push: false,
+          notif_email: false,
+          created_at: '2026-01-01T00:00:00Z',
+        },
+        error: null,
+      });
+
+      const res = await resolveUserProfile({ id: 'u-1', email: 'lucas@ohmega.dev' });
+      expect(res.status).toBe('ok');
+      if (res.status === 'ok') {
+        expect(res.profile.name).toBe('lucas');
+        expect(useProfileStore.getState().profile?.id).toBe('u-1');
+      }
+    });
+
+    it('returns network_error on fetch error without wiping profile', async () => {
+      mockMaybeSingleSelect.mockResolvedValueOnce({
+        data: null,
+        error: { message: 'TypeError: Failed to fetch' },
+      });
+
+      const res = await resolveUserProfile({ id: 'u-1', email: 'lucas@ohmega.dev' });
+      expect(res).toEqual({
+        status: 'network_error',
+        error: 'TypeError: Failed to fetch',
+      });
+    });
+
+    it('auto-provisions missing profile with role public when RLS allows', async () => {
+      mockMaybeSingleSelect.mockResolvedValueOnce({ data: null, error: null });
+      mockMaybeSingleUpsert.mockResolvedValueOnce({
+        data: {
+          id: 'u-2',
+          name: 'Novo Membro',
+          email: 'novo@ohmega.dev',
+          role: 'public',
+          avatar_url: null,
+          joined_project_at: null,
+          notif_push: false,
+          notif_email: false,
+          created_at: '2026-01-01T00:00:00Z',
+        },
+        error: null,
+      });
+
+      const res = await resolveUserProfile({
+        id: 'u-2',
+        email: 'novo@ohmega.dev',
+        user_metadata: { full_name: 'Novo Membro' },
+      });
+
+      expect(res.status).toBe('ok');
+      if (res.status === 'ok') {
+        expect(res.profile.role).toBe('public');
+      }
+    });
+
+    it('returns profile_missing when row does not exist and insert is blocked', async () => {
+      mockMaybeSingleSelect.mockResolvedValueOnce({ data: null, error: null });
+      mockMaybeSingleUpsert.mockResolvedValueOnce({
+        data: null,
+        error: { message: 'new row violates row-level security policy' },
+      });
+
+      const res = await resolveUserProfile({ id: 'u-3', email: 'sem@ohmega.dev' });
+      expect(res).toEqual({ status: 'profile_missing' });
+    });
+  });
+
+  describe('authenticateSession & handleFailedAuthSession', () => {
+    it('returns unauthenticated when there is no session', async () => {
+      mockGetSession.mockResolvedValueOnce({ data: { session: null }, error: null });
+      const res = await authenticateSession();
+      expect(res).toEqual({ status: 'unauthenticated' });
+    });
+
+    it('returns forbidden when blockPublic is true and role is public', async () => {
+      mockGetSession.mockResolvedValueOnce({
+        data: { session: { user: { id: 'u-4', email: 'wait@ohmega.dev' } } },
+        error: null,
+      });
+      mockMaybeSingleSelect.mockResolvedValueOnce({
+        data: {
+          id: 'u-4',
+          name: 'Aguardando',
+          email: 'wait@ohmega.dev',
+          role: 'public',
+          avatar_url: null,
+          joined_project_at: null,
+          notif_push: false,
+          notif_email: false,
+          created_at: '2026-01-01T00:00:00Z',
+        },
+        error: null,
+      });
+
+      const res = await authenticateSession({ blockPublic: true });
+      expect(res.status).toBe('forbidden');
+    });
+
+    it('preserves session and returns error text on network_error instead of calling signOut', async () => {
+      const navigate = vi.fn();
+      const errMsg = await handleFailedAuthSession(
+        { status: 'network_error', error: 'TypeError: Failed to fetch' },
+        navigate,
+      );
+      expect(errMsg).toContain('Supabase');
+      expect(mockSignOut).not.toHaveBeenCalled();
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('signs out cleanly and navigates with reason on profile_missing', async () => {
+      const navigate = vi.fn();
+      const errMsg = await handleFailedAuthSession({ status: 'profile_missing' }, navigate);
+      expect(errMsg).toBeNull();
+      expect(mockSignOut).toHaveBeenCalledTimes(1);
+      expect(navigate).toHaveBeenCalledWith('/login?reason=profile_missing');
+    });
+
+    it('signOutClean clears store profile and calls supabase.auth.signOut', async () => {
+      useProfileStore.getState().setProfile({
+        id: 'u-1',
+        name: 'Lucas',
+        email: 'lucas@ohmega.dev',
+        role: 'developer',
+        avatar_url: null,
+        joined_project_at: null,
+        notif_push: false,
+        notif_email: false,
+        created_at: '2026-01-01T00:00:00Z',
+      });
+
+      await signOutClean();
+      expect(useProfileStore.getState().profile).toBeNull();
+      expect(mockSignOut).toHaveBeenCalledTimes(1);
+    });
+  });
+});
