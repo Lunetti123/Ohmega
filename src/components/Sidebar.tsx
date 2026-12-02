@@ -9,6 +9,7 @@ import { supabase } from '../lib/supabase';
 import { signOutClean } from '../lib/auth';
 import { useNotificationStore } from '../stores/useNotificationStore';
 import { changelog } from '../data/changelog';
+import Logo from './Logo';
 
 export type ActivePage =
   | 'dashboard' | 'comunicados' | 'agenda' | 'almoxarifado' | 'horas'
@@ -139,15 +140,18 @@ export default function Sidebar({ isOpen, onToggle, active, profile, comunicados
         ].join(' ')}
       >
         {/* Logo */}
-        <div className="h-16 md:h-20 flex items-center justify-between px-4 md:px-6 border-b border-gray-800 flex-shrink-0">
-          {isOpen && (
-            <span className="text-lg md:text-xl font-bold tracking-widest text-ohmega-green select-none">
-              OHMEGA
-            </span>
-          )}
+        <div
+          className={[
+            'h-16 md:h-20 flex items-center justify-between border-b border-gray-800 flex-shrink-0',
+            // Recolhida (só no desktop): símbolo em cima e botão embaixo, para caber nos 80 px da barra
+            isOpen ? 'px-4 md:px-6' : 'px-4 md:flex-col md:justify-center md:gap-2 md:px-0',
+          ].join(' ')}
+        >
+          <Logo variant={isOpen ? 'full' : 'symbol'} size={isOpen ? 34 : 28} />
           <button
             onClick={onToggle}
-            className="text-gray-400 hover:text-white transition active:scale-90 ml-auto"
+            aria-label={isOpen ? 'Recolher menu' : 'Abrir menu'}
+            className={`text-gray-400 hover:text-white transition active:scale-90 ${isOpen ? 'ml-auto' : 'ml-auto md:ml-0'}`}
           >
             <Menu className="w-5 h-5 md:w-6 md:h-6" />
           </button>
