@@ -26,7 +26,10 @@ describe('Home', () => {
     for (const link of screen.getAllByRole('link', { name: 'Entrar' })) {
       expect(link).toHaveAttribute('href', '/login');
     }
-    expect(screen.getByRole('link', { name: 'Conhecer a equipe' })).toHaveAttribute('href', '/sobre');
+    expect(screen.getByRole('link', { name: 'Conhecer a equipe' })).toHaveAttribute(
+      'href',
+      '/sobre',
+    );
   });
 
   it('não consulta o banco como visitante anônimo', () => {
@@ -43,7 +46,10 @@ describe('Home', () => {
       expect(screen.getByRole('heading', { level: 3, name: grupo.rotulo })).toBeInTheDocument();
       for (const item of grupo.itens) expect(screen.getByText(item)).toBeInTheDocument();
     }
-    expect(screen.getByRole('link', { name: /@ohmegaufmt/ })).toHaveAttribute('href', CONTATO.instagram.url);
+    expect(screen.getByRole('link', { name: /@ohmegaufmt/ })).toHaveAttribute(
+      'href',
+      CONTATO.instagram.url,
+    );
     expect(screen.getByRole('link', { name: new RegExp(CONTATO.email) })).toHaveAttribute(
       'href',
       `mailto:${CONTATO.email}`,

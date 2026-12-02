@@ -28,7 +28,9 @@ function Secao({ id, titulo, children }: { id: string; titulo: string; children:
 function CartaoTexto({ rotulo, texto }: { rotulo: string; texto: string }) {
   return (
     <article className="rounded-card border border-night-line bg-night-2 p-6 sm:p-8">
-      <h3 className="text-[11px] font-bold uppercase tracking-[0.08em] text-ohmega-green">{rotulo}</h3>
+      <h3 className="text-[11px] font-bold uppercase tracking-[0.08em] text-ohmega-green">
+        {rotulo}
+      </h3>
       <p className="mt-3 text-base leading-relaxed sm:text-lg">{texto}</p>
     </article>
   );
@@ -46,7 +48,9 @@ export function SecaoMissaoVisao({
   return (
     <Secao id={id} titulo={titulo}>
       {intro && (
-        <p className="mb-8 max-w-3xl text-balance text-lg leading-relaxed text-night-mute">{intro}</p>
+        <p className="mb-8 max-w-3xl text-balance text-lg leading-relaxed text-night-mute">
+          {intro}
+        </p>
       )}
       <div className="grid gap-4 md:grid-cols-2">
         <CartaoTexto rotulo="Missão" texto={EQUIPE.missao} />
@@ -68,7 +72,10 @@ export function SecaoProjetos({ id = 'projetos' }: { id?: string }) {
     <Secao id={id} titulo="Projetos">
       <div className="grid gap-4 md:grid-cols-3">
         {PROJETOS.map(grupo => (
-          <article key={grupo.status} className="rounded-card border border-night-line bg-night-2 p-6">
+          <article
+            key={grupo.status}
+            className="rounded-card border border-night-line bg-night-2 p-6"
+          >
             <h3
               className={`inline-flex items-center rounded-control px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.08em] ${ESTILO_STATUS[grupo.status]}`}
             >
@@ -96,7 +103,12 @@ export function SecaoContato({ id = 'contato' }: { id?: string }) {
     <Secao id={id} titulo="Contato">
       <ul className="grid gap-4 sm:grid-cols-2">
         <li>
-          <a href={CONTATO.instagram.url} target="_blank" rel="noopener noreferrer" className={LINK_CONTATO}>
+          <a
+            href={CONTATO.instagram.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={LINK_CONTATO}
+          >
             <Instagram aria-hidden="true" className="h-5 w-5 shrink-0 text-ohmega-green" />
             <span className="min-w-0">
               <span className={ROTULO_CONTATO}>Instagram</span>

@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { getErrorMessage, getLoadingMessage, getSuccessMessage, getMotivationalMessage } from '../lib/funMessages';
+import {
+  getErrorMessage,
+  getLoadingMessage,
+  getSuccessMessage,
+  getMotivationalMessage,
+} from '../lib/funMessages';
 
 const EMOJI = /\p{Extended_Pictographic}/u;
 const SAMPLES = 200; // cada lista tem poucas frases: 200 sorteios passam por todas

@@ -10,10 +10,16 @@ export default function NotFound() {
       <main className="w-full max-w-md text-center">
         <Logo variant="full" size={40} className="mx-auto" />
 
-        <p className="mt-12 text-xs font-bold uppercase tracking-[0.12em] text-ohmega-green">Erro 404</p>
+        <p className="mt-12 text-xs font-bold uppercase tracking-[0.12em] text-ohmega-green">
+          Erro 404
+        </p>
         <h1 className="mt-3 text-3xl font-extrabold">Página não encontrada</h1>
-        <p className="mt-4 text-night-mute">O endereço que você acessou não existe ou foi movido.</p>
-        <p className="mt-2 text-sm text-night-dim">Circuito aberto: este caminho não leva a lugar nenhum.</p>
+        <p className="mt-4 text-night-mute">
+          O endereço que você acessou não existe ou foi movido.
+        </p>
+        <p className="mt-2 text-sm text-night-dim">
+          Circuito aberto: este caminho não leva a lugar nenhum.
+        </p>
 
         <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
           <Link to="/" className="btn-primary sm:min-w-44">

@@ -16,7 +16,11 @@ interface PublicLayoutProps {
 }
 
 /** Cabeçalho, rodapé e fundo escuro das páginas públicas (Home e Sobre). */
-export default function PublicLayout({ children, nav = [], compactLogo = false }: PublicLayoutProps) {
+export default function PublicLayout({
+  children,
+  nav = [],
+  compactLogo = false,
+}: PublicLayoutProps) {
   return (
     <div className="flex min-h-screen flex-col bg-night text-soft">
       <a
@@ -29,7 +33,11 @@ export default function PublicLayout({ children, nav = [], compactLogo = false }
       <header className="border-b border-night-line">
         <div className="mx-auto flex h-16 w-full max-w-[1200px] items-center justify-between gap-4 px-5 sm:px-8">
           <Link to="/" aria-label="Ohmega, página inicial" className="rounded-control">
-            <Logo variant={compactLogo ? 'symbol' : 'full'} size={compactLogo ? 32 : 34} decorative />
+            <Logo
+              variant={compactLogo ? 'symbol' : 'full'}
+              size={compactLogo ? 32 : 34}
+              decorative
+            />
           </Link>
 
           {nav.length > 0 && (
@@ -60,13 +68,22 @@ export default function PublicLayout({ children, nav = [], compactLogo = false }
         <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-4 px-5 py-8 text-sm text-night-dim sm:flex-row sm:items-center sm:justify-between sm:px-8">
           <p>Ohmega · Engenharia Elétrica · Universidade Federal de Mato Grosso (UFMT)</p>
           <nav aria-label="Rodapé" className="-my-2 flex gap-6 font-semibold">
-            <Link to="/" className="rounded-control py-2 transition-colors duration-150 hover:text-soft">
+            <Link
+              to="/"
+              className="rounded-control py-2 transition-colors duration-150 hover:text-soft"
+            >
               Início
             </Link>
-            <Link to="/sobre" className="rounded-control py-2 transition-colors duration-150 hover:text-soft">
+            <Link
+              to="/sobre"
+              className="rounded-control py-2 transition-colors duration-150 hover:text-soft"
+            >
               Sobre a equipe
             </Link>
-            <Link to="/login" className="rounded-control py-2 transition-colors duration-150 hover:text-soft">
+            <Link
+              to="/login"
+              className="rounded-control py-2 transition-colors duration-150 hover:text-soft"
+            >
               Entrar
             </Link>
           </nav>

@@ -44,7 +44,9 @@ function pickRandom<T>(arr: T[]): T {
 
 /** Mensagem de erro: sempre a mesma, séria, com o detalhe técnico quando houver. */
 export function getErrorMessage(technicalDetail?: string): string {
-  return technicalDetail ? `${ERROR_MESSAGE}\n\nDetalhe técnico: ${technicalDetail}` : ERROR_MESSAGE;
+  return technicalDetail
+    ? `${ERROR_MESSAGE}\n\nDetalhe técnico: ${technicalDetail}`
+    : ERROR_MESSAGE;
 }
 
 /** Retorna mensagem de loading aleatória */
