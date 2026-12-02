@@ -32,6 +32,11 @@ export interface FakeCall {
 /** Uma função pode devolver uma Promise, para o teste segurar a resposta e ver a tela antes dela. */
 type Responder = FakeResult | ((call: FakeCall) => FakeResult | Promise<FakeResult>);
 
+interface AuthResult {
+  data: { user: { id: string; email?: string } | null; session: { access_token: string } | null };
+  error: FakeError | null;
+}
+
 interface FakeChannel {
   on: (
     type: string,
@@ -135,6 +140,24 @@ export function createFakeSupabase() {
     auth: {
       getSession: vi.fn(async () => ({ data: { session: null }, error: null })),
       updateUser: vi.fn(async (): Promise<{ error: FakeError | null }> => ({ error: null })),
+      signInWithPassword: vi.fn(
+        async (): Promise<AuthResult> => ({
+          data: { user: null, session: null },
+          error: null,
+        }),
+      ),
+      signUp: vi.fn(
+        async (): Promise<AuthResult> => ({
+          data: { user: null, session: null },
+          error: null,
+        }),
+      ),
+      resetPasswordForEmail: vi.fn(
+        async (): Promise<{ error: FakeError | null }> => ({
+          error: null,
+        }),
+      ),
+      signOut: vi.fn(async (): Promise<{ error: FakeError | null }> => ({ error: null })),
     },
     storage: {
       from: (bucket: string) => ({
