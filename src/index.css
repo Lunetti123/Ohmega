@@ -58,6 +58,34 @@
   }
 }
 
+/* ─── Componentes da marca (tema escuro) ─────────────────────
+   Botão: 48 px de altura no celular e 40 px a partir de 768 px. O primário é verde com texto ink
+   (nunca texto branco sobre o verde: 2,4:1). O secundário é só contorno. */
+@layer components {
+  .btn-primary,
+  .btn-secondary {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-control px-5 py-2 text-sm font-bold transition-colors duration-150 md:min-h-10;
+  }
+  .btn-primary {
+    @apply bg-ohmega-green text-ink hover:bg-ohmega-green/90;
+  }
+  .btn-secondary {
+    @apply border border-night-edge text-soft hover:border-soft hover:bg-night-2;
+  }
+  .btn-primary:disabled,
+  .btn-secondary:disabled {
+    @apply cursor-not-allowed opacity-60;
+  }
+}
+
+/* Fundo de trilhas de placa de circuito (7% de opacidade, já embutida no SVG). Só na Home e no Login. */
+@utility bg-circuito {
+  background-image: url('/brand/circuito.svg');
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+
 /* ─── Animations ─────────────────────────────────────────── */
 
 @keyframes fadeInUp {
