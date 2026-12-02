@@ -63,11 +63,6 @@
       "count": 1
     }
   },
-  "src/pages/Membros.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 9
-    }
-  },
   "src/pages/Profile.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 4
