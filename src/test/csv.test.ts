@@ -23,7 +23,6 @@ describe('csv utility - exportToCSV', () => {
     (URL as any).revokeObjectURL = vi.fn();
 
     const origCreate = document.createElement.bind(document);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     vi.spyOn(document, 'createElement').mockImplementation(((tag: string) => {
       if (tag === 'a') {
         const el = origCreate('a');
