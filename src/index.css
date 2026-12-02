@@ -1,15 +1,105 @@
 @import "tailwindcss";
 
+/* ─── Tokens da marca ─────────────────────────────────────────
+   Paleta do guia de identidade da equipe (Montserrat, verde #59BE48, escuro #202020).
+   Nas telas só se usa token (bg-night, text-ohmega-green...), nunca hex solto.
+   Contrastes calculados (WCAG): texto ink sobre ohmega-green 7,7:1; ohmega-green sobre night 6,9:1;
+   ohmega-green-700 sobre branco 5,0:1 e sobre ohmega-green-50 4,6:1. */
+
 @theme {
+  /* Marca */
+  --color-ohmega-green: #59BE48;      /* botões, ícones, barras. Nunca como texto sobre fundo claro (2,4:1) */
+  --color-ohmega-green-700: #3B7D30;  /* texto verde e links sobre fundo claro */
+  --color-ohmega-green-50: #EBF7E9;   /* fundo de selo e de aviso suave */
+
+  /* Neutros para fundo claro */
+  --color-ink: #161616;       /* texto principal; também o texto sobre o botão verde */
+  --color-graphite: #4D4D4D;  /* texto secundário */
+  --color-mute: #6B6B6B;      /* texto terciário */
+  --color-line: #E6E6E6;      /* bordas e divisórias de 1 px */
+  --color-soft: #F7F8F6;      /* fundo de página; também o texto sobre o escuro */
+  --color-paper: #FFFFFF;     /* cartões */
+
+  /* Tema escuro oficial */
+  --color-night: #202020;     /* fundo */
+  --color-night-2: #2A2A2A;   /* superfícies sobre o fundo */
+  /* Complementos do escuro, com contraste calculado contra night e night-2 */
+  --color-night-line: #3D3D3D;  /* divisória e borda de cartão (decorativas) */
+  --color-night-edge: #808080;  /* borda de campo e de botão: 4,1:1 e 3,6:1 */
+  --color-night-mute: #B8B8B8;  /* texto secundário: 8,2:1 e 7,2:1 */
+  --color-night-dim: #9A9A9A;   /* texto terciário: 5,8:1 e 5,1:1 */
+
+  /* Estados (use o par texto + fundo: 5,4:1 nos dois) */
+  --color-warn: #8A5A00;
+  --color-warn-bg: #FFF4D6;
+  --color-danger: #B42318;
+  --color-danger-bg: #FEE4E2;
+
+  /* Nomes antigos, que as telas internas ainda usam até o reskin delas.
+     ohmega-dark é o fundo escuro antigo (as telas internas seguem com ele); primary virou o verde-escuro da marca. */
   --color-ohmega-dark: #121212;
-  --color-ohmega-green: #00FFA3;
-  --color-primary: #005A3B;
+  --color-primary: #3B7D30;
+
+  --font-sans: "Montserrat Variable", Montserrat, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+
+  --radius-control: 8px;  /* botão, campo, selo */
+  --radius-card: 12px;    /* cartão e modal */
 }
 
 @layer base {
   body {
-    @apply bg-ohmega-dark text-white font-sans antialiased;
+    @apply bg-night text-soft font-sans antialiased;
   }
+
+  /* Foco visível por teclado em tudo o que não define o próprio estilo de foco */
+  :focus-visible {
+    outline: 2px solid var(--color-ohmega-green);
+    outline-offset: 2px;
+  }
+}
+
+/* ─── Componentes da marca (tema escuro) ─────────────────────
+   Botão: 48 px de altura no celular e 40 px a partir de 768 px. O primário é verde com texto ink
+   (nunca texto branco sobre o verde: 2,4:1). O secundário é só contorno. */
+@layer components {
+  .btn-primary,
+  .btn-secondary {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-control px-5 py-2 text-sm font-bold transition-colors duration-150 md:min-h-10;
+  }
+  .btn-primary {
+    @apply bg-ohmega-green text-ink hover:bg-ohmega-green/90;
+  }
+  .btn-secondary {
+    @apply border border-night-edge text-soft hover:border-soft hover:bg-night-2;
+  }
+  .btn-primary:disabled,
+  .btn-secondary:disabled {
+    @apply cursor-not-allowed opacity-60;
+  }
+
+  /* Campo: rótulo sempre visível acima (11 px, caixa alta, 700) e borda de 3:1 contra a superfície. */
+  .field-label {
+    @apply mb-1.5 block text-[11px] font-bold uppercase tracking-[0.08em] text-night-mute;
+  }
+  .field-input {
+    @apply min-h-12 w-full rounded-control border border-night-edge bg-night px-4 text-base text-soft transition-colors duration-150 placeholder:text-night-dim hover:border-soft md:min-h-10;
+  }
+  /* Preenchimento automático do navegador: sem o fundo claro, que quebraria o contraste no escuro */
+  .field-input:-webkit-autofill,
+  .field-input:-webkit-autofill:hover,
+  .field-input:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--color-soft);
+    caret-color: var(--color-soft);
+    box-shadow: 0 0 0 1000px var(--color-night) inset;
+  }
+}
+
+/* Fundo de trilhas de placa de circuito (7% de opacidade, já embutida no SVG). Só na Home e no Login. */
+@utility bg-circuito {
+  background-image: url('/brand/circuito.svg');
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
 }
 
 /* ─── Animations ─────────────────────────────────────────── */
@@ -39,11 +129,6 @@
   to   { opacity: 0; transform: translateX(110%); }
 }
 
-@keyframes pulseGlow {
-  0%, 100% { box-shadow: 0 0 6px rgba(0, 255, 163, 0.25); }
-  50%       { box-shadow: 0 0 22px rgba(0, 255, 163, 0.55); }
-}
-
 @keyframes shimmer {
   0%   { background-position: -200% 0; }
   100% { background-position:  200% 0; }
@@ -52,22 +137,6 @@
 @keyframes spin {
   from { transform: rotate(0deg); }
   to   { transform: rotate(360deg); }
-}
-
-@keyframes float {
-  0%, 100% { transform: translateY(0); }
-  50%       { transform: translateY(-12px); }
-}
-
-@keyframes crtOn {
-  0%   { transform: scaleY(0.02); filter: brightness(10); opacity: 0.8; }
-  60%  { transform: scaleY(1.04); filter: brightness(1.5); opacity: 1; }
-  100% { transform: scaleY(1);    filter: brightness(1);   opacity: 1; }
-}
-
-@keyframes omegaGlow {
-  0%, 100% { filter: drop-shadow(0 0 8px rgba(0,255,163,0.4)); }
-  50%       { filter: drop-shadow(0 0 28px rgba(0,255,163,0.85)); }
 }
 
 /* ─── Utility classes ─────────────────────────────────────── */
@@ -92,30 +161,10 @@
   animation: toastSlideOut 0.25s ease-in both;
 }
 
-.animate-pulse-glow {
-  animation: pulseGlow 2.2s ease-in-out infinite;
-}
-
-.animate-pulse-slow {
-  animation: pulseGlow 3s ease-in-out infinite;
-}
-
 .skeleton {
   background: linear-gradient(90deg, #1a1a1a 25%, #252525 50%, #1a1a1a 75%);
   background-size: 200% 100%;
   animation: shimmer 1.5s infinite;
-}
-
-.animate-float {
-  animation: float 4s ease-in-out infinite;
-}
-
-.animate-crt-on {
-  animation: crtOn 0.5s ease-out both;
-}
-
-.animate-omega-glow {
-  animation: omegaGlow 3s ease-in-out infinite;
 }
 
 /* ─── Date inputs ────────────────────────────────────────── */
@@ -138,17 +187,33 @@ input[type="date"]:focus::-webkit-calendar-picker-indicator,
 input[type="time"]:hover::-webkit-calendar-picker-indicator,
 input[type="time"]:focus::-webkit-calendar-picker-indicator {
   opacity: 1;
-  filter: invert(1) sepia(1) saturate(10) hue-rotate(100deg);
+  filter: invert(1);
 }
 input[type="date"]:hover,
 input[type="time"]:hover {
-  border-color: #4B5563 !important;
+  border-color: var(--color-gray-600) !important;
 }
 
 /* ─── staggered children delay ───────────────────────────── */
-/* staggered children delay */
 .stagger-children > *:nth-child(1) { animation-delay: 0.05s; }
 .stagger-children > *:nth-child(2) { animation-delay: 0.10s; }
 .stagger-children > *:nth-child(3) { animation-delay: 0.15s; }
 .stagger-children > *:nth-child(4) { animation-delay: 0.20s; }
 .stagger-children > *:nth-child(5) { animation-delay: 0.25s; }
+
+/* ─── Movimento reduzido ─────────────────────────────────────
+   Quem pede menos movimento no sistema operacional não vê animação nem rolagem suave.
+   O indicador de carregamento continua girando, porque é a única pista de que algo está acontecendo. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .animate-spin {
+    animation-duration: 1s !important;
+    animation-iteration-count: infinite !important;
+  }
+}

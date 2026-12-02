@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Eye, EyeOff, RefreshCw, WifiOff } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, CircleAlert, CircleCheck, Eye, EyeOff, RefreshCw, WifiOff } from 'lucide-react';
 import {
   supabase,
   checkSupabaseConnectivity,
@@ -15,11 +15,15 @@ import {
   translateAuthError,
 } from '../lib/auth';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import Logo from '../components/Logo';
+
+const LINK_BUTTON =
+  'block min-h-11 w-full rounded-control text-center text-sm font-semibold text-night-mute underline underline-offset-4 transition-colors duration-150 hover:text-soft';
 
 function Login() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  useDocumentTitle('Acesso ao Sistema');
+  useDocumentTitle('Entrar');
 
   const [isSignUp, setIsSignUp] = useState(false);
   const [isForgotPassword, setIsForgotPassword] = useState(false);
@@ -58,7 +62,7 @@ function Login() {
     const cleanEmail = normalizeEmail(email);
     if (!cleanEmail) {
       setIsError(true);
-      setMessage('Coloca teu e-mail aí em cima primeiro pra gente te ajudar!');
+      setMessage('Informe seu e-mail para receber o link de recuperação.');
       return;
     }
     setLoading(true);
@@ -70,7 +74,7 @@ function Login() {
       });
       if (error) throw error;
       setIsError(false);
-      setMessage('Link de recuperação enviado! Corre lá no teu e-mail (confira também o spam). 📩');
+      setMessage('Link de recuperação enviado. Verifique seu e-mail, inclusive a pasta de spam.');
     } catch (error: unknown) {
       const rawMsg = extractErrorMessage(error);
       setIsError(true);
@@ -96,7 +100,7 @@ function Login() {
 
     if (!cleanEmail || !password || (isSignUp && !cleanName)) {
       setIsError(true);
-      setMessage('Preenche todos os campos antes de prosseguir, engenheiro! 🔧');
+      setMessage('Preencha todos os campos para continuar.');
       return;
     }
 
@@ -126,8 +130,8 @@ function Login() {
         setIsError(false);
         setMessage(
           data.session
-            ? 'Cadastro feito com sucesso! Agora é só fazer o Login. Bem-vindo à equipe! 🎉'
-            : 'Cadastro criado! Confirme seu e-mail pelo link enviado na caixa de entrada (ou spam) antes de entrar. 📩',
+            ? 'Conta criada. Um administrador precisa aprovar seu acesso.'
+            : 'Conta criada. Confirme seu e-mail pelo link que enviamos (veja também o spam). Depois, um administrador precisa aprovar seu acesso.',
         );
         setIsSignUp(false);
       } else {
@@ -144,7 +148,7 @@ function Login() {
             setIsError(true);
             setMessage(
               getAuthRedirectMessage('profile_missing') ??
-                'Perfil não encontrado na tabela users.',
+                'Seu perfil não foi encontrado. Peça a um administrador para verificar seu cadastro.',
             );
             return;
           }
@@ -171,179 +175,196 @@ function Login() {
   };
 
   const getTitle = () => {
-    if (isForgotPassword) return 'Esqueceu a Senha?';
-    if (isSignUp) return 'Criar Conta';
-    return 'Acesso Restrito';
+    if (isForgotPassword) return 'Recuperar senha';
+    if (isSignUp) return 'Criar conta';
+    return 'Entrar';
   };
 
   const getSubtitle = () => {
-    if (isForgotPassword) return 'Acontece com os melhores engenheiros! Coloca o e-mail aí.';
-    if (isSignUp) return 'Bora fazer parte do time que funciona na base da fé e da engenharia! ⚡';
-    return 'Insira as credenciais ultra secretas do Projeto Ohmega 🔐';
+    if (isForgotPassword) return 'Informe seu e-mail e enviaremos um link para criar uma nova senha.';
+    if (isSignUp) return 'Informe nome, e-mail e senha. Um administrador precisa aprovar seu acesso.';
+    return 'Entre com seu e-mail e senha.';
+  };
+
+  const getSubmitLabel = () => {
+    if (loading) {
+      if (isForgotPassword) return 'Enviando...';
+      return isSignUp ? 'Criando conta...' : 'Entrando...';
+    }
+    if (isForgotPassword) return 'Enviar link de recuperação';
+    return isSignUp ? 'Criar conta' : 'Entrar';
   };
 
   return (
-    <div className="min-h-screen bg-ohmega-dark flex flex-col items-center justify-center p-4">
-      <div className="w-full max-w-md mb-4">
-        <button
-          type="button"
-          onClick={() => navigate('/')}
-          className="text-gray-400 hover:text-white flex items-center gap-2 transition py-2 min-h-[44px] text-sm"
+    <div className="relative isolate flex min-h-screen flex-col items-center justify-center overflow-hidden bg-night p-4 text-soft">
+      {/* Trilhas de placa de circuito a 7% de opacidade, só como textura */}
+      <div aria-hidden="true" className="bg-circuito absolute inset-0 -z-10" />
+
+      <div className="w-full max-w-[420px]">
+        <Link
+          to="/"
+          className="mb-3 inline-flex min-h-11 items-center gap-2 rounded-control text-sm font-semibold text-night-mute transition-colors duration-150 hover:text-soft"
         >
-          <span>&larr; Voltar ao Início</span>
-        </button>
-      </div>
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Voltar ao início
+        </Link>
 
-      <div className="w-full max-w-md bg-[#1E1E1E] border border-gray-800 rounded-2xl p-6 sm:p-8 shadow-2xl relative overflow-hidden">
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-32 h-2 bg-ohmega-green rounded-b-xl shadow-[0_0_20px_rgba(0,255,163,0.5)]"></div>
-
-        <div className="text-center mb-6 pt-3">
-          <div className="w-16 h-16 bg-ohmega-green/10 rounded-full flex items-center justify-center mx-auto mb-4 border border-ohmega-green/30 shadow-[0_0_15px_rgba(0,255,163,0.2)]">
-            <svg className="w-8 h-8 text-ohmega-green" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-            </svg>
+        <div className="rounded-card border border-night-line bg-night-2 p-6 sm:p-8">
+          <div className="mb-8 flex justify-center">
+            <Logo variant="full" size={40} />
           </div>
-          <h2 className="text-2xl sm:text-3xl font-bold text-white mb-2">{getTitle()}</h2>
-          <p className="text-gray-400 text-sm">{getSubtitle()}</p>
-        </div>
 
-        {serverStatus && !serverStatus.ok && (
-          <div
-            role="alert"
-            className="mb-5 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs space-y-2"
-          >
-            <div className="flex items-start gap-2.5">
-              <WifiOff className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
-              <div className="space-y-1">
-                <p className="font-bold text-amber-300">
-                  {serverStatus.reason === 'not_configured'
-                    ? 'Servidor Supabase não configurado'
-                    : 'Servidor de login inacessível'}
-                </p>
-                <p className="text-amber-200/90 leading-relaxed">
-                  {serverStatus.reason === 'not_configured'
-                    ? serverStatus.detail
-                    : 'Não foi possível alcançar o Supabase. Verifique sua conexão ou se o projeto gratuito foi pausado por inatividade no painel do Supabase.'}
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={runHealthCheck}
-              disabled={checkingServer}
-              className="w-full flex items-center justify-center gap-1.5 py-2 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 font-semibold transition disabled:opacity-50 min-h-[38px]"
+          <h1 className="text-2xl font-extrabold">{getTitle()}</h1>
+          <p className="mt-2 text-sm leading-relaxed text-night-mute">{getSubtitle()}</p>
+
+          {serverStatus && !serverStatus.ok && (
+            <div
+              role="alert"
+              className="mt-6 space-y-3 rounded-control border border-warn/40 bg-warn-bg p-4 text-xs text-warn"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${checkingServer ? 'animate-spin' : ''}`} />
-              {checkingServer ? 'Testando conexão...' : 'Testar conexão novamente'}
-            </button>
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {isSignUp && !isForgotPassword && (
-            <input
-              type="text"
-              autoComplete="name"
-              placeholder="Como a galera te chama? (Ex: Lucas Roraima)"
-              className="w-full bg-[#121212] border border-gray-700 rounded-lg px-4 py-3 text-base text-white focus:border-ohmega-green outline-none transition min-h-[48px]"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          )}
-
-          <input
-            type="email"
-            inputMode="email"
-            autoComplete="email"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            placeholder="Seu e-mail mais top"
-            className="w-full bg-[#121212] border border-gray-700 rounded-lg px-4 py-3 text-base text-white focus:border-ohmega-green outline-none transition min-h-[48px]"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-
-          {!isForgotPassword && (
-            <div className="relative">
-              <input
-                type={showPassword ? 'text' : 'password'}
-                autoComplete={isSignUp ? 'new-password' : 'current-password'}
-                placeholder="Sua senha ultra secreta 🤫"
-                className="w-full bg-[#121212] border border-gray-700 rounded-lg pl-4 pr-12 py-3 text-base text-white focus:border-ohmega-green outline-none transition min-h-[48px]"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
+              <div className="flex items-start gap-2.5">
+                <WifiOff className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <div className="space-y-1">
+                  <p className="font-bold">
+                    {serverStatus.reason === 'not_configured'
+                      ? 'Servidor Supabase não configurado'
+                      : 'Servidor de login inacessível'}
+                  </p>
+                  <p className="leading-relaxed">
+                    {serverStatus.reason === 'not_configured'
+                      ? serverStatus.detail
+                      : 'Não foi possível alcançar o Supabase. Verifique sua conexão ou se o projeto gratuito foi pausado por inatividade no painel do Supabase.'}
+                  </p>
+                </div>
+              </div>
               <button
                 type="button"
-                onClick={() => setShowPassword((prev) => !prev)}
-                aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-gray-400 hover:text-white rounded-lg transition"
+                onClick={runHealthCheck}
+                disabled={checkingServer}
+                className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-control border border-warn/50 text-xs font-bold transition-colors duration-150 hover:bg-warn/10 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                <RefreshCw className={`h-3.5 w-3.5 ${checkingServer ? 'animate-spin' : ''}`} aria-hidden="true" />
+                {checkingServer ? 'Testando conexão...' : 'Testar conexão novamente'}
               </button>
             </div>
           )}
 
-          {message && (
-            <div
-              role="status"
-              className={`text-sm text-center mt-2 p-3 rounded-lg font-medium border ${
-                isError
-                  ? 'bg-red-900/20 text-red-400 border-red-500/30'
-                  : 'bg-ohmega-green/10 text-ohmega-green border-ohmega-green/30'
-              }`}
-            >
-              {message}
+          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+            {isSignUp && !isForgotPassword && (
+              <div>
+                <label htmlFor="login-nome" className="field-label">
+                  Nome
+                </label>
+                <input
+                  id="login-nome"
+                  type="text"
+                  autoComplete="name"
+                  className="field-input"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </div>
+            )}
+
+            <div>
+              <label htmlFor="login-email" className="field-label">
+                E-mail
+              </label>
+              <input
+                id="login-email"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                className="field-input"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
             </div>
-          )}
 
-          <div className="pt-2">
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-ohmega-green text-ohmega-dark py-3.5 rounded-lg font-bold hover:bg-emerald-400 hover:shadow-[0_0_15px_rgba(0,255,163,0.4)] transition disabled:opacity-60 min-h-[48px]"
-            >
-              {loading
-                ? 'Carregando na fé...'
-                : isForgotPassword
-                  ? 'Enviar Link de Recuperação 📩'
-                  : isSignUp
-                    ? 'Registrar e Entrar pro Time!'
-                    : 'Entrar no Sistema ⚡'}
+            {!isForgotPassword && (
+              <div>
+                <label htmlFor="login-senha" className="field-label">
+                  Senha
+                </label>
+                <div className="relative">
+                  <input
+                    id="login-senha"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete={isSignUp ? 'new-password' : 'current-password'}
+                    className="field-input pr-12"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                    className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-control text-night-mute transition-colors duration-150 hover:text-soft"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-5 w-5" aria-hidden="true" />
+                    ) : (
+                      <Eye className="h-5 w-5" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {message && (
+              <div
+                role={isError ? 'alert' : 'status'}
+                className={`flex items-start gap-2.5 rounded-control border p-3 text-sm font-medium leading-relaxed ${
+                  isError
+                    ? 'border-danger/40 bg-danger-bg text-danger'
+                    : 'border-ohmega-green/50 bg-ohmega-green-50 text-ohmega-green-700'
+                }`}
+              >
+                {isError ? (
+                  <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                ) : (
+                  <CircleCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                )}
+                <span>{message}</span>
+              </div>
+            )}
+
+            <button type="submit" disabled={loading} className="btn-primary w-full">
+              {getSubmitLabel()}
             </button>
-          </div>
-        </form>
+          </form>
 
-        <div className="mt-6 space-y-2 text-center">
-          {!isForgotPassword && (
+          <div className="mt-5 space-y-1">
+            {!isForgotPassword && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsSignUp(!isSignUp);
+                  setMessage('');
+                  setIsError(false);
+                }}
+                className={LINK_BUTTON}
+              >
+                {isSignUp ? 'Já tem conta? Entrar' : 'Não tem conta? Criar conta'}
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => {
-                setIsSignUp(!isSignUp);
+                setIsForgotPassword(!isForgotPassword);
+                setIsSignUp(false);
                 setMessage('');
                 setIsError(false);
               }}
-              className="text-sm text-gray-400 hover:text-white hover:underline transition block w-full py-2"
+              className={LINK_BUTTON}
             >
-              {isSignUp ? 'Já é do time? Faz login aqui.' : 'Ainda não é membro? Crie sua conta.'}
+              {isForgotPassword ? 'Voltar para entrar' : 'Esqueci minha senha'}
             </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => {
-              setIsForgotPassword(!isForgotPassword);
-              setIsSignUp(false);
-              setMessage('');
-              setIsError(false);
-            }}
-            className="text-sm text-gray-500 hover:text-ohmega-green hover:underline transition block w-full py-2"
-          >
-            {isForgotPassword
-              ? '← Voltar pro Login'
-              : 'Esqueceu sua senha super secreta? Clique aqui pra lembrar! 🧠'}
-          </button>
+          </div>
         </div>
       </div>
     </div>

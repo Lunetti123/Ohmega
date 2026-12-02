@@ -29,17 +29,18 @@ export default defineConfig({
       injectRegister: 'auto',
       includeAssets: ['favicon.ico', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Ohmega — Projeto UFMT',
+        name: 'Ohmega — Mobilidade elétrica UFMT',
         short_name: 'Ohmega',
-        description: 'Plataforma de gestão do Projeto Ohmega — UFMT Engenharia Elétrica',
-        theme_color: '#00FFA3',
-        background_color: '#121212',
+        description:
+          'Equipe de mobilidade elétrica da Engenharia Elétrica da UFMT. Aqui organizamos projetos, horas, agenda e almoxarifado.',
+        theme_color: '#202020',
+        background_color: '#202020',
         display: 'standalone',
         start_url: '/dashboard',
         icons: [
           { src: '/pwa-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/pwa-512.png', sizes: '512x512', type: 'image/png' },
-          { src: '/pwa-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
+          { src: '/pwa-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       injectManifest: {
