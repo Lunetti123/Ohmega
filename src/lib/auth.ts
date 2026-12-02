@@ -1,5 +1,6 @@
 import { supabase, isSupabaseConfigured } from './supabase';
 import { useProfileStore } from '../stores/useProfileStore';
+import { canAccess, type AccessOptions } from './permissions';
 import type { Profile } from '../types';
 
 export type AuthRedirectReason =
@@ -171,6 +172,13 @@ export async function resolveUserProfile(user: SessionUserLike): Promise<Profile
   }
 
   // Perfil não encontrado em public.users: tenta auto-provisionar com role 'public'
+  //
+  // TODO(auth): manter este upsert enquanto o trigger on_auth_user_created de produção usar a
+  // função antiga (há contas do Auth sem linha em users). Quando o trigger novo
+  // (supabase/migrations/20261201_ensure_auth_profile_sync.sql) estiver aplicado, apagar este
+  // bloco: ele é o único ponto do cliente que cria o perfil e grava `role: 'public'`. O hotfix de
+  // segurança de `users` só aceita perfil novo com `role: 'public'` e recusa qualquer troca do próprio
+  // cargo, então este upsert continua valendo (ele só roda quando a linha não existe).
   const fallbackName = getFallbackName(user);
   const { data: created, error: insertError } = await supabase
     .from('users')
@@ -213,10 +221,7 @@ async function getSessionWithRecoveryWait() {
   return supabase.auth.getSession();
 }
 
-export async function authenticateSession(options?: {
-  allowedRoles?: string[];
-  blockPublic?: boolean;
-}): Promise<AuthSessionResult> {
+export async function authenticateSession(options?: AccessOptions): Promise<AuthSessionResult> {
   if (!isSupabaseConfigured) {
     return { status: 'unauthenticated', reason: 'config_error' };
   }
@@ -245,10 +250,7 @@ export async function authenticateSession(options?: {
   }
 
   const { profile } = resolution;
-  if (options?.blockPublic && profile.role === 'public') {
-    return { status: 'forbidden', profile };
-  }
-  if (options?.allowedRoles && !options.allowedRoles.includes(profile.role)) {
+  if (!canAccess(profile.role, options)) {
     return { status: 'forbidden', profile };
   }
 
@@ -258,30 +260,5 @@ export async function authenticateSession(options?: {
 export async function signOutClean(): Promise<void> {
   useProfileStore.getState().clearProfile();
   await supabase.auth.signOut();
-}
-
-/**
- * Trata resultados não-autorizados ou erros de rede sem causar logout silencioso.
- * Retorna mensagem de erro se for falha de conexão (preservando a sessão para tentar novamente),
- * ou null quando o redirecionamento já foi executado.
- */
-export async function handleFailedAuthSession(
-  result: Exclude<AuthSessionResult, { status: 'ok' }>,
-  navigate: (to: string) => void,
-): Promise<string | null> {
-  if (result.status === 'network_error') {
-    return translateAuthError(result.error);
-  }
-  if (result.status === 'profile_missing') {
-    await signOutClean();
-    navigate('/login?reason=profile_missing');
-    return null;
-  }
-  if (result.status === 'forbidden') {
-    navigate('/dashboard');
-    return null;
-  }
-  navigate(result.reason ? `/login?reason=${result.reason}` : '/login');
-  return null;
 }
 

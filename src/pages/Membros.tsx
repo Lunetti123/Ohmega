@@ -1,12 +1,15 @@
 import { useEffect, useState, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { supabase } from '../lib/supabase';
-import { authenticateSession, handleFailedAuthSession, signOutClean } from '../lib/auth';
+import { useProfile } from '../features/auth/useAuth';
+import { changeUserRole } from '../features/membros/api';
 import { logAudit } from '../lib/audit';
 import { exportToCSV } from '../lib/csv';
-import Sidebar from '../components/Sidebar';
-import AuthErrorScreen from '../components/AuthErrorScreen';
+import {
+  ROLES as ALL_ROLES, ROLE_LABELS, canChangeRole, canCreateTeamRoles, canDeleteAnyTeam,
+  canManageMembers, getAssignableRoles, type Role,
+} from '../lib/permissions';
+import { useShell } from '../components/shellState';
 import ToastContainer, { useToast } from '../components/Toast';
 import ConfirmModal from '../components/ConfirmModal';
 import ConfirmDeleteWithInput from '../components/ConfirmDeleteWithInput';
@@ -19,14 +22,17 @@ import {
   Plus, X, Trash2, ChevronDown, ChevronRight, Layers, Briefcase, Download, FileText,
 } from 'lucide-react';
 
-const ROLES = [
-  { key: 'developer',  label: 'Desenvolvedor', color: 'text-purple-400 bg-purple-400/10 border-purple-400/30' },
-  { key: 'professora', label: 'Professora',     color: 'text-amber-400 bg-amber-400/10 border-amber-400/30' },
-  { key: 'secretario', label: 'Secretário',     color: 'text-blue-400 bg-blue-400/10 border-blue-400/30' },
-  { key: 'admin',      label: 'Administrador',  color: 'text-red-400 bg-red-400/10 border-red-400/30' },
-  { key: 'member',     label: 'Integrante',     color: 'text-ohmega-green bg-ohmega-green/10 border-ohmega-green/30' },
-  { key: 'public',     label: 'Aguardando',     color: 'text-yellow-500 bg-yellow-500/10 border-yellow-500/30' },
-];
+// A cor de cada cargo é só visual e fica aqui; a lista e os nomes vêm de lib/permissions.
+const ROLE_COLORS: Record<Role, string> = {
+  developer:  'text-purple-400 bg-purple-400/10 border-purple-400/30',
+  professora: 'text-amber-400 bg-amber-400/10 border-amber-400/30',
+  secretario: 'text-blue-400 bg-blue-400/10 border-blue-400/30',
+  admin:      'text-red-400 bg-red-400/10 border-red-400/30',
+  member:     'text-ohmega-green bg-ohmega-green/10 border-ohmega-green/30',
+  public:     'text-yellow-500 bg-yellow-500/10 border-yellow-500/30',
+};
+
+const ROLES = ALL_ROLES.map(key => ({ key, label: ROLE_LABELS[key], color: ROLE_COLORS[key] }));
 
 const TEAM_COLORS = [
   '#00FFA3','#3B82F6','#8B5CF6','#F59E0B','#EF4444',
@@ -40,14 +46,12 @@ function getRoleCfg(role: string) {
 type ActiveTab = 'membros' | 'equipes';
 
 export default function Membros() {
-  const nav = useNavigate();
   useDocumentTitle('Gerir Equipe');
   const { toasts, addToast, removeToast } = useToast();
 
-  const [profile, setProfile]   = useState<any>(null);
+  const profile = useProfile();
+  const { toggleSidebar } = useShell();
   const [loading, setLoading]   = useState(true);
-  const [authError, setAuthError] = useState<string | null>(null);
-  const [sidebar, setSidebar]   = useState(() => window.innerWidth >= 768);
   const [tab, setTab]           = useState<ActiveTab>('membros');
 
   // Membros
@@ -76,18 +80,6 @@ export default function Membros() {
   const [savingCargo, setSavingCargo]     = useState(false);
 
   const fetchAll = useCallback(async () => {
-    const authResult = await authenticateSession({
-      allowedRoles: ['admin', 'developer', 'professora', 'secretario'],
-    });
-    if (authResult.status !== 'ok') {
-      const errMsg = await handleFailedAuthSession(authResult, nav);
-      if (errMsg) setAuthError(errMsg);
-      setLoading(false);
-      return;
-    }
-    setAuthError(null);
-    setProfile(authResult.profile);
-
     const [membersRes, teamsRes, teamMembersRes, rolesRes] = await Promise.all([
       supabase.from('users').select('*').order('created_at', { ascending: true }).limit(200),
       supabase.from('teams').select('*').order('created_at', { ascending: true }),
@@ -112,30 +104,33 @@ export default function Membros() {
     }
 
     setLoading(false);
-  }, [nav]);
+  }, []);
 
   useEffect(() => { fetchAll(); }, [fetchAll]);
 
   // secretario pode aprovar/promover membros aguardando, mas não rebaixar quem já tem acesso
-  const canEditRoles = ['admin', 'developer', 'professora', 'secretario'].includes(profile?.role ?? '');
+  const canEditRoles = canManageMembers(profile?.role);
   const canDeleteTeam = (team: any) =>
-    profile?.role === 'professora' || profile?.role === 'developer' || team.created_by === profile?.id;
-  const canCreateRoles = ['developer', 'professora', 'secretario'].includes(profile?.role);
+    canDeleteAnyTeam(profile?.role) || team.created_by === profile?.id;
+  const canCreateRoles = canCreateTeamRoles(profile?.role);
 
   // ── Membros ─────────────────────────────────────────────────
   const handleRoleChange = async (userId: string, userName: string, newRole: string) => {
     if (userId === profile?.id) { addToast('Você não pode alterar o seu próprio cargo.', 'warning'); return; }
     // secretario não pode promover a developer/professora/admin nem rebaixar esses cargos
     const targetMember = members.find(m => m.id === userId);
-    const protectedRoles = ['developer', 'professora', 'admin'];
-    if (profile?.role === 'secretario' && (protectedRoles.includes(newRole) || protectedRoles.includes(targetMember?.role))) {
+    if (!canChangeRole(profile?.role, targetMember?.role, newRole)) {
       addToast('Secretário não pode alterar cargos de liderança.', 'warning'); return;
     }
     setChangingRole(userId);
     try {
-      await supabase.from('users').update({ role: newRole }).eq('id', userId);
+      const result = await changeUserRole(userId, newRole);
+      if (!result.ok) {
+        addToast(result.message, result.kind === 'denied' ? 'warning' : 'error');
+        return;
+      }
       await logAudit('Alterou role', `${userName}: → ${newRole}`, 'user', userId);
-      addToast(`Cargo de ${userName} atualizado! ⚡`);
+      addToast(`Cargo de ${userName} atualizado.`);
       fetchAll();
     } catch {
       addToast('Erro ao alterar cargo.', 'error');
@@ -282,38 +277,21 @@ export default function Membros() {
   };
 
   if (loading) return (
-    <div className="h-screen bg-ohmega-dark flex flex-col items-center justify-center text-ohmega-green gap-4">
+    <div className="flex-1 h-screen bg-ohmega-dark flex flex-col items-center justify-center text-ohmega-green gap-4">
       <div className="w-12 h-12 border-4 border-ohmega-green border-t-transparent animate-spin rounded-full" />
       <p className="font-semibold tracking-widest text-sm uppercase">Identificando os condutores...</p>
     </div>
   );
 
-  if (authError) return (
-    <AuthErrorScreen
-      message={authError}
-      onRetry={() => {
-        setLoading(true);
-        setAuthError(null);
-        fetchAll();
-      }}
-      onBackToLogin={async () => {
-        await signOutClean();
-        nav('/login?reason=network_error');
-      }}
-    />
-  );
-
   return (
-    <div className="min-h-screen bg-ohmega-dark text-white flex overflow-hidden">
-      <Sidebar isOpen={sidebar} onToggle={() => setSidebar(p => !p)} active="membros" profile={profile} />
-
+    <>
       <main className="flex-1 min-h-screen overflow-y-auto bg-[#121212]">
         <div className="max-w-5xl mx-auto p-4 md:p-8">
 
           {/* Header */}
           <div className="mb-6 md:mb-8 animate-fade-in-up flex items-start justify-between gap-4 flex-wrap">
             <div className="flex items-start gap-3">
-              <button onClick={() => setSidebar(p => !p)} className="md:hidden p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition mt-0.5">
+              <button onClick={toggleSidebar} className="md:hidden p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition mt-0.5">
                 <Menu className="w-5 h-5" />
               </button>
               <div>
@@ -474,7 +452,7 @@ export default function Membros() {
                             }}
                             className={`bg-[#121212] border rounded-xl px-3 py-2 text-sm text-white focus:border-ohmega-green outline-none transition disabled:opacity-50 cursor-pointer ${m.role === 'public' ? 'border-yellow-500/50 animate-pulse' : 'border-gray-700'}`}>
                             {ROLES
-                              .filter(r => profile?.role === 'secretario' ? !['developer','professora','admin'].includes(r.key) : true)
+                              .filter(r => getAssignableRoles(profile?.role).includes(r.key))
                               .map(r => <option key={r.key} value={r.key}>{r.label}</option>)}
                           </select>
                           {changingRole === m.id && <div className="w-4 h-4 border-2 border-ohmega-green border-t-transparent animate-spin rounded-full" />}
@@ -718,7 +696,7 @@ export default function Membros() {
       <ConfirmModal
         open={!!confirmDemote}
         title="Remover Acesso"
-        message={`Tem certeza que deseja remover o acesso de "${confirmDemote?.name}"? O cargo voltará para "Aguardando".`}
+        message={`Tem certeza que deseja remover o acesso de "${confirmDemote?.name}"? O cargo voltará para "${ROLE_LABELS.public}".`}
         confirmLabel="Remover Acesso"
         danger
         onConfirm={handleDemote}
@@ -741,6 +719,6 @@ export default function Membros() {
         profile={profile}
         onRolesChanged={fetchAll}
       />
-    </div>
+    </>
   );
 }

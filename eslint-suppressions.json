@@ -9,11 +9,6 @@
       "count": 1
     }
   },
-  "src/components/Sidebar.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/components/TeamRoleModal.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 3
@@ -31,7 +26,7 @@
   },
   "src/pages/Agenda.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 25
+      "count": 24
     },
     "prefer-const": {
       "count": 1
@@ -39,27 +34,22 @@
   },
   "src/pages/Almoxarifado.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 8
-    }
-  },
-  "src/pages/Atualizacoes.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
+      "count": 7
     }
   },
   "src/pages/Auditoria.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 5
+      "count": 4
     }
   },
   "src/pages/Comunicados.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 6
+      "count": 5
     }
   },
   "src/pages/Dashboard.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 17
+      "count": 16
     },
     "prefer-const": {
       "count": 1
@@ -75,22 +65,22 @@
   },
   "src/pages/Membros.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 10
+      "count": 9
     }
   },
   "src/pages/Profile.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 5
+      "count": 4
     }
   },
   "src/pages/ProjetoDetalhe.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 40
+      "count": 39
     }
   },
   "src/pages/Projetos.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 12
+      "count": 11
     }
   },
   "src/stores/useNotificationStore.ts": {

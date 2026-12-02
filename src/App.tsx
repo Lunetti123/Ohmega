@@ -1,14 +1,18 @@
-import { useEffect, useState, lazy, Suspense } from 'react';
-import { Routes, Route, useNavigate } from 'react-router-dom';
-import { supabase } from './lib/supabase';
-import { useProfileStore } from './stores/useProfileStore';
+import { useEffect, lazy, Suspense } from 'react';
+import { Routes, Route } from 'react-router-dom';
+import AuthProvider from './features/auth/AuthProvider';
+import { STAFF_ROLES } from './lib/permissions';
+import { useCommandPaletteStore } from './stores/useCommandPaletteStore';
 import ErrorBoundary from './components/ErrorBoundary';
 import CommandPalette from './components/CommandPalette';
+import PageLoader from './components/PageLoader';
+import RequireAuth from './components/RequireAuth';
 
 // Páginas carregadas apenas quando acessadas (lazy loading)
 const Home = lazy(() => import('./pages/Home'));
 const About = lazy(() => import('./pages/About'));
 const Login = lazy(() => import('./pages/Login'));
+const AppShell = lazy(() => import('./components/AppShell'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Profile = lazy(() => import('./pages/Profile'));
 const Agenda = lazy(() => import('./pages/Agenda'));
@@ -22,55 +26,13 @@ const ProjetoDetalhe = lazy(() => import('./pages/ProjetoDetalhe'));
 const Atualizacoes = lazy(() => import('./pages/Atualizacoes'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
-function PageLoader() {
-  return (
-    <div className="min-h-screen bg-[#121212] flex items-center justify-center">
-      <div className="w-8 h-8 border-2 border-ohmega-green border-t-transparent rounded-full animate-spin" />
-    </div>
-  );
-}
-
 function App() {
-  const [cmdOpen, setCmdOpen] = useState(false);
-  const navigate = useNavigate();
-
-  // Sincroniza o email do auth com a tabela users e trata eventos de recuperação/logout
-  useEffect(() => {
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (event, session) => {
-      if (event === 'SIGNED_OUT') {
-        useProfileStore.getState().clearProfile();
-        return;
-      }
-
-      if (event === 'PASSWORD_RECOVERY') {
-        navigate('/profile?recovery=1');
-      }
-
-      if (
-        session?.user?.email &&
-        (event === 'SIGNED_IN' || event === 'USER_UPDATED' || event === 'INITIAL_SESSION')
-      ) {
-        try {
-          await supabase
-            .from('users')
-            .update({ email: session.user.email })
-            .eq('id', session.user.id);
-        } catch {
-          // Falha não-crítica de sincronização em segundo plano
-        }
-      }
-    });
-    return () => subscription.unsubscribe();
-  }, [navigate]);
-
   // Ctrl+K / Cmd+K para abrir a paleta de comandos
   useEffect(() => {
     function handler(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
         e.preventDefault();
-        setCmdOpen(p => !p);
+        useCommandPaletteStore.getState().toggle();
       }
     }
     window.addEventListener('keydown', handler);
@@ -79,26 +41,45 @@ function App() {
 
   return (
     <ErrorBoundary>
-        <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
+      <AuthProvider>
+        <CommandPalette />
         <Suspense fallback={<PageLoader />}>
           <Routes>
+            {/* Públicas: fora do guard */}
             <Route path="/" element={<Home />} />
             <Route path="/sobre" element={<About />} />
             <Route path="/login" element={<Login />} />
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/profile" element={<Profile />} />
-            <Route path="/agenda" element={<Agenda />} />
-            <Route path="/auditoria" element={<Auditoria />} />
-            <Route path="/comunicados" element={<Comunicados />} />
-            <Route path="/membros" element={<Membros />} />
-            <Route path="/almoxarifado" element={<Almoxarifado />} />
-            <Route path="/horas" element={<Horas />} />
-            <Route path="/projetos" element={<Projetos />} />
-            <Route path="/projetos/:id" element={<ProjetoDetalhe />} />
-            <Route path="/atualizacoes" element={<Atualizacoes />} />
+
+            {/* Internas: só com sessão. O AppShell tem a Sidebar única e fica montado entre rotas. */}
+            <Route element={<RequireAuth />}>
+              <Route element={<AppShell />}>
+                {/* Aceitam a conta pendente (o Dashboard avisa que ela está em análise) */}
+                <Route path="/dashboard" element={<Dashboard />} />
+                <Route path="/profile" element={<Profile />} />
+
+                {/* Só contas já aprovadas */}
+                <Route element={<RequireAuth blockPublic />}>
+                  <Route path="/comunicados" element={<Comunicados />} />
+                  <Route path="/agenda" element={<Agenda />} />
+                  <Route path="/almoxarifado" element={<Almoxarifado />} />
+                  <Route path="/horas" element={<Horas />} />
+                  <Route path="/projetos" element={<Projetos />} />
+                  <Route path="/projetos/:id" element={<ProjetoDetalhe />} />
+                  <Route path="/auditoria" element={<Auditoria />} />
+                  <Route path="/atualizacoes" element={<Atualizacoes />} />
+                </Route>
+
+                {/* Só a equipe de gestão */}
+                <Route element={<RequireAuth allowedRoles={STAFF_ROLES} />}>
+                  <Route path="/membros" element={<Membros />} />
+                </Route>
+              </Route>
+            </Route>
+
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>
+      </AuthProvider>
     </ErrorBoundary>
   );
 }

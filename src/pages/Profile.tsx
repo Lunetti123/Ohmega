@@ -1,17 +1,12 @@
-import React, { useEffect, useState, useRef, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useState, useRef } from 'react';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { supabase } from '../lib/supabase';
-import {
-  authenticateSession,
-  handleFailedAuthSession,
-  isPasswordRecoveryUrl,
-  signOutClean,
-} from '../lib/auth';
+import { isPasswordRecoveryUrl } from '../lib/auth';
 import { useProfileStore } from '../stores/useProfileStore';
+import { useProfile } from '../features/auth/useAuth';
 import { logAudit } from '../lib/audit';
-import Sidebar from '../components/Sidebar';
-import AuthErrorScreen from '../components/AuthErrorScreen';
+import { getRoleLabel } from '../lib/permissions';
+import { useShell } from '../components/shellState';
 import {
   Save, Camera, Lock, User as UserIcon, Mail, Shield, CalendarDays,
   Bell, BellOff, BellRing, Menu, Loader2,
@@ -24,33 +19,31 @@ import {
 import { sendWelcomeEmail, isEmailConfigured } from '../lib/email';
 
 function Profile() {
-  const navigate = useNavigate();
   useDocumentTitle('Meu Perfil');
-  const [profile, setProfile] = useState<any>(null);
+  const profile = useProfile();
+  const { toggleSidebar } = useShell();
   const [loading, setLoading] = useState(true);
-  const [authError, setAuthError] = useState<string | null>(null);
-  const [isRecoveryMode, setIsRecoveryMode] = useState(() => isPasswordRecoveryUrl());
+  const [isRecoveryMode] = useState(() => isPasswordRecoveryUrl());
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [isError, setIsError] = useState(false);
-  const [isSidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 768);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Campos editáveis
-  const [name, setName] = useState('');
-  const [avatarUrl, setAvatarUrl] = useState('');
-  const [userEmail, setUserEmail] = useState('');
-  const [joinedProjectAt, setJoinedProjectAt] = useState('');
+  // Campos editáveis (começam com os dados do perfil)
+  const [name, setName] = useState(profile.name);
+  const [avatarUrl, setAvatarUrl] = useState(profile.avatar_url || '');
+  const userEmail = profile.email || '';
+  const [joinedProjectAt, setJoinedProjectAt] = useState(profile.joined_project_at || '');
 
-  const [originalName, setOriginalName] = useState('');
-  const [originalJoined, setOriginalJoined] = useState('');
+  const [originalName, setOriginalName] = useState(profile.name);
+  const [originalJoined, setOriginalJoined] = useState(profile.joined_project_at || '');
   const isDirty = name !== originalName || joinedProjectAt !== originalJoined;
 
   // Notificações
-  const [pushPermission, setPushPermission] = useState<string>('default');
+  const [pushPermission, setPushPermission] = useState<string>(() => getPushPermission());
   const [pushActive, setPushActive] = useState(false);
-  const [emailNotif, setEmailNotif] = useState(false);
+  const [emailNotif, setEmailNotif] = useState(profile.notif_email ?? false);
   const [togglingPush, setTogglingPush] = useState(false);
   const [togglingEmail, setTogglingEmail] = useState(false);
   const [notifMsg, setNotifMsg] = useState('');
@@ -63,50 +56,28 @@ function Profile() {
   const [passwordIsError, setPasswordIsError] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
 
-  const fetchUser = useCallback(async () => {
-    const authResult = await authenticateSession();
-    if (authResult.status !== 'ok') {
-      const errMsg = await handleFailedAuthSession(authResult, navigate);
-      if (errMsg) setAuthError(errMsg);
-      setLoading(false);
-      return;
-    }
-    setAuthError(null);
-
-    const userProfile = authResult.profile;
-    setUserEmail(userProfile.email || '');
-    setProfile(userProfile);
-    setName(userProfile.name);
-    setOriginalName(userProfile.name);
-    setAvatarUrl(userProfile.avatar_url || '');
-    setJoinedProjectAt(userProfile.joined_project_at || '');
-    setOriginalJoined(userProfile.joined_project_at || '');
-    setEmailNotif(userProfile.notif_email ?? false);
-
-    if (isPasswordRecoveryUrl()) {
-      setIsRecoveryMode(true);
-      setShowPasswordSection(true);
-    }
-
-    // Estado atual do push (com timeout para não travar se SW não estiver registrado)
-    setPushPermission(getPushPermission());
-    try {
-      const pushCheck = Promise.race([
-        hasPushSubscription(),
-        new Promise<boolean>(resolve => setTimeout(() => resolve(false), 3000)),
-      ]);
-      const active = await pushCheck;
-      setPushActive(active);
-    } catch {
-      setPushActive(false);
-    }
-
-    setLoading(false);
-  }, [navigate]);
-
   useEffect(() => {
-    fetchUser();
-  }, [fetchUser]);
+    let active = true;
+    (async () => {
+      // Estado atual do push (com timeout para não travar se SW não estiver registrado)
+      let pushOn = false;
+      try {
+        const pushCheck = Promise.race([
+          hasPushSubscription(),
+          new Promise<boolean>(resolve => setTimeout(() => resolve(false), 3000)),
+        ]);
+        pushOn = await pushCheck;
+      } catch {
+        pushOn = false;
+      }
+      if (!active) return;
+      setPushActive(pushOn);
+      setLoading(false);
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -176,7 +147,6 @@ function Profile() {
         .eq('id', profile.id);
 
       if (error) throw error;
-      setProfile({ ...profile, ...updateData });
       useProfileStore.getState().updateProfile(updateData);
       setOriginalName(name);
       setOriginalJoined(joinedProjectAt);
@@ -300,42 +270,26 @@ function Profile() {
   };
 
   const getRoleBadge = (role: string) => {
+    const label = getRoleLabel(role);
     switch(role) {
-      case 'developer': return { label: 'Desenvolvedor', color: 'text-purple-400 bg-purple-400/10 border-purple-400/30' };
-      case 'admin': return { label: 'Administrador', color: 'text-red-400 bg-red-400/10 border-red-400/30' };
-      case 'member': return { label: 'Integrante', color: 'text-ohmega-green bg-ohmega-green/10 border-ohmega-green/30' };
-      default: return { label: 'Aguardando Aprovação', color: 'text-yellow-500 bg-yellow-500/10 border-yellow-500/30' };
+      case 'developer': return { label, color: 'text-purple-400 bg-purple-400/10 border-purple-400/30' };
+      case 'admin': return { label, color: 'text-red-400 bg-red-400/10 border-red-400/30' };
+      case 'member': return { label, color: 'text-ohmega-green bg-ohmega-green/10 border-ohmega-green/30' };
+      default: return { label, color: 'text-yellow-500 bg-yellow-500/10 border-yellow-500/30' };
     }
   };
 
   if (loading) return (
-    <div className="h-screen bg-ohmega-dark flex flex-col items-center justify-center text-ohmega-green">
+    <div className="flex-1 h-screen bg-ohmega-dark flex flex-col items-center justify-center text-ohmega-green">
       <div className="w-12 h-12 border-4 border-ohmega-green border-t-transparent animate-spin rounded-full mb-4"></div>
       <p className="font-semibold tracking-widest text-sm uppercase">Calibrando o multímetro...</p>
     </div>
   );
 
-  if (authError) return (
-    <AuthErrorScreen
-      message={authError}
-      onRetry={() => {
-        setLoading(true);
-        setAuthError(null);
-        fetchUser();
-      }}
-      onBackToLogin={async () => {
-        await signOutClean();
-        navigate('/login?reason=network_error');
-      }}
-    />
-  );
-
   const roleBadge = getRoleBadge(profile?.role);
 
   return (
-    <div className="min-h-screen bg-ohmega-dark text-white flex overflow-hidden">
-      <Sidebar isOpen={isSidebarOpen} onToggle={() => setSidebarOpen(p => !p)} active="profile" profile={profile} />
-
+    <>
       {/* Main */}
       <main className="flex-1 min-h-screen overflow-y-auto bg-[#121212]">
         <div className="max-w-4xl mx-auto p-4 md:p-8">
@@ -348,7 +302,7 @@ function Profile() {
           )}
 
           <div className="mb-6 md:mb-8 flex items-center gap-3">
-            <button onClick={() => setSidebarOpen(p => !p)} className="md:hidden p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition">
+            <button onClick={toggleSidebar} className="md:hidden p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition">
               <Menu className="w-5 h-5" />
             </button>
             <div>
@@ -618,7 +572,7 @@ function Profile() {
 
         </div>
       </main>
-    </div>
+    </>
   );
 }
 

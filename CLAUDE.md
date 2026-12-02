@@ -45,8 +45,11 @@ Idioma da interface, dos comentários e dos commits: português do Brasil.
 - Sem `any` novo e sem `@ts-ignore`. Componente de página com até 300 linhas.
 - Componente novo não chama `supabase.from(...)`: use funções em `src/features/<área>/api.ts`.
   `select('*')` é proibido; liste as colunas.
-- Cargos e permissões num lugar só (a criar: `src/lib/permissions.ts`).
-- Nunca faça `await` de outra chamada do Supabase dentro de `onAuthStateChange`.
+- Cargos e permissões ficam em `src/lib/permissions.ts`. Regra nova de cargo entra lá, com teste. O banco
+  (RLS e o gatilho `guard_users_role`) é quem barra de verdade; o front só decide o que mostrar.
+- Sessão e perfil vêm do `AuthProvider` (`useAuth()` e `useProfile()`). Página interna nova entra em
+  `App.tsx` dentro do `AppShell` e do `RequireAuth`; ela não monta a própria Sidebar nem chama `getSession`.
+- Nunca faça `await` de outra chamada do Supabase dentro de `onAuthStateChange` (só o `AuthProvider` assina).
 - Regra de negócio nova leva teste (Vitest).
 
 ## Identidade e texto (guia completo em `_local/analise/03-IDENTIDADE.md`)

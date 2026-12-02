@@ -5,10 +5,10 @@ import { eventoSchema, getFirstZodError } from '../lib/schemas';
 import { useKeyPress } from '../hooks/useKeyPress';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { supabase } from '../lib/supabase';
-import { authenticateSession, handleFailedAuthSession, signOutClean } from '../lib/auth';
+import { useProfile } from '../features/auth/useAuth';
 import { logAudit } from '../lib/audit';
-import Sidebar from '../components/Sidebar';
-import AuthErrorScreen from '../components/AuthErrorScreen';
+import { canEditAnyEvent } from '../lib/permissions';
+import { useShell } from '../components/shellState';
 import ToastContainer, { useToast } from '../components/Toast';
 import ConfirmModal from '../components/ConfirmModal';
 import {
@@ -64,10 +64,9 @@ export default function Agenda() {
   useDocumentTitle('Agenda Oficial');
   const { toasts, addToast, removeToast } = useToast();
 
-  const [profile, setProfile]       = useState<any>(null);
+  const profile = useProfile();
+  const { toggleSidebar } = useShell();
   const [loading, setLoading]       = useState(true);
-  const [authError, setAuthError]   = useState<string | null>(null);
-  const [sidebar, setSidebar]       = useState(() => window.innerWidth >= 768);
   const [rawEvents, setRawEvents]   = useState<any[]>([]);
   const [allMembers, setAllMembers] = useState<any[]>([]);
   const [eventMembers, setEventMembers] = useState<Record<string, any[]>>({});
@@ -106,16 +105,6 @@ export default function Agenda() {
   const [showFilters, setShowFilters]     = useState(false);
 
   const fetchAll = useCallback(async () => {
-    const authResult = await authenticateSession({ blockPublic: true });
-    if (authResult.status !== 'ok') {
-      const errMsg = await handleFailedAuthSession(authResult, nav);
-      if (errMsg) setAuthError(errMsg);
-      setLoading(false);
-      return;
-    }
-    setAuthError(null);
-    setProfile(authResult.profile);
-
     const [evRes, memRes, emRes, projRes] = await Promise.all([
       supabase.from('events').select('*').order('event_date', { ascending: true }).limit(300),
       supabase.from('users').select('id,name,email,role,avatar_url'),
@@ -132,7 +121,7 @@ export default function Agenda() {
     }
     if (projRes.data) setProjects(projRes.data);
     setLoading(false);
-  }, [nav]);
+  }, []);
 
   useEffect(() => { fetchAll(); }, [fetchAll]);
 
@@ -383,37 +372,20 @@ export default function Agenda() {
   });
 
   if (loading) return (
-    <div className="h-screen bg-ohmega-dark flex flex-col items-center justify-center text-ohmega-green gap-4">
+    <div className="flex-1 h-screen bg-ohmega-dark flex flex-col items-center justify-center text-ohmega-green gap-4">
       <div className="w-12 h-12 border-4 border-ohmega-green border-t-transparent animate-spin rounded-full" />
       <p className="font-semibold tracking-widest text-sm uppercase">Carregando o circuito da agenda...</p>
     </div>
   );
 
-  if (authError) return (
-    <AuthErrorScreen
-      message={authError}
-      onRetry={() => {
-        setLoading(true);
-        setAuthError(null);
-        fetchAll();
-      }}
-      onBackToLogin={async () => {
-        await signOutClean();
-        nav('/login?reason=network_error');
-      }}
-    />
-  );
-
   return (
-    <div className="min-h-screen bg-ohmega-dark text-white flex overflow-hidden">
-      <Sidebar isOpen={sidebar} onToggle={() => setSidebar(p => !p)} active="agenda" profile={profile} />
-
+    <>
       <main className="flex-1 min-h-screen overflow-y-auto bg-[#121212]">
         <div className="p-4 md:p-8">
           {/* Header */}
           <div className="mb-6 flex justify-between items-start md:items-center flex-wrap gap-4 animate-fade-in-up">
             <div className="flex items-start gap-3">
-              <button onClick={() => setSidebar(p => !p)} className="md:hidden p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition mt-0.5">
+              <button onClick={toggleSidebar} className="md:hidden p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition mt-0.5">
                 <Menu className="w-5 h-5" />
               </button>
               <div>
@@ -723,7 +695,7 @@ export default function Agenda() {
                 const s = getStyle(viewEv), mems = getMembers(viewEv.id), prog = getProgress(viewEv.id);
                 const prio = PRIORITIES.find(p => p.key === (viewEv.priority ?? 'media'));
                 const stat = STATUSES.find(x => x.key === (viewEv.status ?? 'pendente'));
-                const canEdit = viewEv.created_by === profile?.id || profile?.role === 'admin' || profile?.role === 'developer';
+                const canEdit = viewEv.created_by === profile?.id || canEditAnyEvent(profile?.role);
                 const overdue = isOverdue(viewEv);
                 return (
                   <div className="p-6">
@@ -883,7 +855,7 @@ export default function Agenda() {
         onConfirm={confirmDeleteAction}
         onCancel={() => setConfirmDelete(null)}
       />
-    </div>
+    </>
   );
 }
 

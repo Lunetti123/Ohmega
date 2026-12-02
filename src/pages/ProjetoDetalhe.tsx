@@ -2,10 +2,10 @@ import { useEffect, useState, useCallback } from 'react';
 import ActivityTimeline from '../components/ActivityTimeline';
 import { useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { authenticateSession, handleFailedAuthSession, signOutClean } from '../lib/auth';
+import { useProfile } from '../features/auth/useAuth';
 import { logAudit } from '../lib/audit';
-import Sidebar from '../components/Sidebar';
-import AuthErrorScreen from '../components/AuthErrorScreen';
+import { canAdministerAnyProject, isApproved } from '../lib/permissions';
+import { useShell } from '../components/shellState';
 import ToastContainer, { useToast } from '../components/Toast';
 import ConfirmModal from '../components/ConfirmModal';
 import { sendTaskAssignedEmail, isEmailConfigured } from '../lib/email';
@@ -40,10 +40,9 @@ export default function ProjetoDetalhe() {
   const nav = useNavigate();
   const { toasts, addToast, removeToast } = useToast();
 
-  const [profile, setProfile] = useState<any>(null);
+  const profile = useProfile();
+  const { toggleSidebar } = useShell();
   const [loading, setLoading] = useState(true);
-  const [authError, setAuthError] = useState<string | null>(null);
-  const [sidebar, setSidebar] = useState(() => window.innerWidth >= 768);
   const [project, setProject] = useState<any>(null);
   const [tasks, setTasks] = useState<any[]>([]);
   const [members, setMembers] = useState<any[]>([]);
@@ -88,16 +87,6 @@ export default function ProjetoDetalhe() {
   const [editingStatus, setEditingStatus] = useState(false);
 
   const fetchAll = useCallback(async () => {
-    const authResult = await authenticateSession({ blockPublic: true });
-    if (authResult.status !== 'ok') {
-      const errMsg = await handleFailedAuthSession(authResult, nav);
-      if (errMsg) setAuthError(errMsg);
-      setLoading(false);
-      return;
-    }
-    setAuthError(null);
-    setProfile(authResult.profile);
-
     const [projRes, tasksRes, membersRes, commentsRes, filesRes, usersRes, actsRes] = await Promise.all([
       supabase.from('projects').select('*').eq('id', id).single(),
       supabase.from('project_tasks').select('*').eq('project_id', id).order('created_at', { ascending: true }),
@@ -159,7 +148,7 @@ export default function ProjetoDetalhe() {
     };
   }, [id, profile?.id, addToast]);
 
-  const canManage = profile?.role !== 'public';
+  const canManage = isApproved(profile?.role);
 
   // ── Tasks ──────────────────────────────────────────────────
   const EMPTY_TASK_FORM = {
@@ -396,32 +385,17 @@ export default function ProjetoDetalhe() {
   };
 
   if (loading) return (
-    <div className="h-screen bg-ohmega-dark flex flex-col items-center justify-center text-ohmega-green gap-4">
+    <div className="flex-1 h-screen bg-ohmega-dark flex flex-col items-center justify-center text-ohmega-green gap-4">
       <div className="w-12 h-12 border-4 border-ohmega-green border-t-transparent animate-spin rounded-full" />
       <p className="font-semibold tracking-widest text-sm uppercase">Carregando o projeto...</p>
     </div>
-  );
-
-  if (authError) return (
-    <AuthErrorScreen
-      message={authError}
-      onRetry={() => {
-        setLoading(true);
-        setAuthError(null);
-        fetchAll();
-      }}
-      onBackToLogin={async () => {
-        await signOutClean();
-        nav('/login?reason=network_error');
-      }}
-    />
   );
 
   const completedTasks = tasks.filter(t => t.status === 'concluida').length;
   const pct = tasks.length > 0 ? Math.round(completedTasks / tasks.length * 100) : 0;
   const memberUserIds = new Set(members.map(m => m.user_id));
   const availableUsers = allUsers.filter(u => !memberUserIds.has(u.id));
-  const isCreator = profile?.id === project?.created_by || ['developer','professora'].includes(profile?.role ?? '');
+  const isCreator = profile?.id === project?.created_by || canAdministerAnyProject(profile?.role);
   
   // Calculate computed aggregations
   const totalComputedHours = activities.reduce((acc, a) => acc + (a.hours_spent || 0), 0);
@@ -453,15 +427,13 @@ export default function ProjetoDetalhe() {
   ];
 
   return (
-    <div className="min-h-screen bg-ohmega-dark text-white flex overflow-hidden">
-      <Sidebar isOpen={sidebar} onToggle={() => setSidebar(p => !p)} active="pecas" profile={profile} />
-
+    <>
       <main className="flex-1 min-h-screen overflow-y-auto bg-[#121212]">
         <div className="max-w-6xl mx-auto p-4 md:p-8">
 
           {/* Breadcrumb */}
           <div className="flex items-center gap-3 mb-4 md:mb-6">
-            <button onClick={() => setSidebar(p => !p)} className="md:hidden p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition">
+            <button onClick={toggleSidebar} className="md:hidden p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition">
               <Menu className="w-5 h-5" />
             </button>
             <button onClick={() => nav('/projetos')} className="flex items-center gap-2 text-gray-400 hover:text-ohmega-green transition text-sm active:scale-95">
@@ -1181,6 +1153,6 @@ export default function ProjetoDetalhe() {
         onConfirm={deleteTask}
         onCancel={() => setConfirmDelTask(null)}
       />
-    </div>
+    </>
   );
 }

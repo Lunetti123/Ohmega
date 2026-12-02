@@ -1,14 +1,16 @@
 import { useNavigate } from 'react-router-dom';
-import { useEffect, memo } from 'react';
+import { useEffect, useRef, memo } from 'react';
 import {
   Calendar as CalendarIcon, Users, LogOut, Activity,
   FolderKanban, Menu, BarChart3, Megaphone, Archive, Sparkles,
   User as UserIcon, Clock
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import { signOutClean } from '../lib/auth';
+import { useAuth } from '../features/auth/useAuth';
 import { useNotificationStore } from '../stores/useNotificationStore';
+import { useCommandPaletteStore } from '../stores/useCommandPaletteStore';
 import { changelog } from '../data/changelog';
+import { canManageHours, canManageMembers } from '../lib/permissions';
 import Logo from './Logo';
 
 export type ActivePage =
@@ -18,8 +20,7 @@ export type ActivePage =
 interface SidebarProps {
   isOpen: boolean;
   onToggle: () => void;
-  active: ActivePage;
-  profile: any;
+  active: ActivePage | null;
   comunicadosBadge?: number;
 }
 
@@ -61,14 +62,23 @@ const NavItem = memo(function NavItem({
   );
 });
 
-export default function Sidebar({ isOpen, onToggle, active, profile, comunicadosBadge }: SidebarProps) {
+export default function Sidebar({ isOpen, onToggle, active, comunicadosBadge }: SidebarProps) {
   const navigate = useNavigate();
+  const { profile, signOut } = useAuth();
+  const openCommandPalette = useCommandPaletteStore(state => state.open);
   const {
     unreadComunicados, unseenUpdates,
     loadUnreadComunicados, refreshUpdatesBadge,
     markComunicadosRead, markUpdatesRead,
   } = useNotificationStore();
 
+  // Página ativa lida pelo canal de realtime, que não pode ser refeito a cada navegação.
+  const activeRef = useRef(active);
+  useEffect(() => {
+    activeRef.current = active;
+  }, [active]);
+
+  // Badge de comunicados: recalcula a cada página (na de comunicados, zera).
   useEffect(() => {
     if (!profile?.id) return;
 
@@ -77,19 +87,27 @@ export default function Sidebar({ isOpen, onToggle, active, profile, comunicados
     } else {
       loadUnreadComunicados(profile.id, localStorage.getItem('comunicados_last_seen'));
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.id, active]);
+
+  // Realtime: uma assinatura por usuário, que dura enquanto a Sidebar existe. Refazê-la a cada
+  // rota não funciona: o canal antigo ainda está saindo e o realtime-js o devolve no lugar do novo.
+  useEffect(() => {
+    if (!profile?.id) return;
+    const userId = profile.id;
 
     const channel = supabase
       .channel('sidebar-comunicados')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'comunicados' }, () => {
-        if (active !== 'comunicados') {
-          loadUnreadComunicados(profile.id, localStorage.getItem('comunicados_last_seen'));
+        if (activeRef.current !== 'comunicados') {
+          loadUnreadComunicados(userId, localStorage.getItem('comunicados_last_seen'));
         }
       })
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile?.id, active]);
+  }, [profile?.id]);
 
   // Badge de atualizações não vistas
   useEffect(() => {
@@ -102,7 +120,7 @@ export default function Sidebar({ isOpen, onToggle, active, profile, comunicados
   }, [active]);
 
   const handleLogout = async () => {
-    await signOutClean();
+    await signOut();
     navigate('/');
   };
 
@@ -114,7 +132,8 @@ export default function Sidebar({ isOpen, onToggle, active, profile, comunicados
   };
 
   const badgeCount = comunicadosBadge ?? unreadComunicados;
-  const canManageMembers = ['admin', 'developer', 'professora', 'secretario'].includes(profile?.role);
+  const showHours = canManageHours(profile?.role);
+  const showMembers = canManageMembers(profile?.role);
 
   return (
     <>
@@ -163,13 +182,13 @@ export default function Sidebar({ isOpen, onToggle, active, profile, comunicados
           <NavItem icon={<Megaphone />}     text="Comunicados"          isOpen={isOpen} active={active === 'comunicados'}  onClick={() => goTo('/comunicados')} badge={badgeCount} />
           <NavItem icon={<CalendarIcon />}  text="Agenda Oficial"       isOpen={isOpen} active={active === 'agenda'}       onClick={() => goTo('/agenda')} />
           <NavItem icon={<Archive />}       text="Almoxarifado"         isOpen={isOpen} active={active === 'almoxarifado'} onClick={() => goTo('/almoxarifado')} />
-          {canManageMembers && (
-            <NavItem icon={<Clock />}       text="Gestão de Horas"      isOpen={isOpen} active={active === 'horas'}        onClick={() => goTo('/horas')} />
+          {showHours && (
+            <NavItem icon={<Clock />}       text="Gestão de Horas"     isOpen={isOpen} active={active === 'horas'}        onClick={() => goTo('/horas')} />
           )}
           <NavItem icon={<FolderKanban />}  text="Projetos e Atividades" isOpen={isOpen} active={active === 'pecas'}       onClick={() => goTo('/projetos')} />
           <NavItem icon={<BarChart3 />}     text="Auditoria"            isOpen={isOpen} active={active === 'auditoria'}    onClick={() => goTo('/auditoria')} />
-          {canManageMembers && (
-            <NavItem icon={<Users />} text="Gerir Equipe" isOpen={isOpen} active={active === 'membros'} onClick={() => goTo('/membros')} />
+          {showMembers && (
+            <NavItem icon={<Users />} text="Gerir Equipe"isOpen={isOpen} active={active === 'membros'} onClick={() => goTo('/membros')} />
           )}
           <NavItem icon={<Sparkles />} text="Atualizações" isOpen={isOpen} active={active === 'atualizacoes'} onClick={() => goTo('/atualizacoes')} badge={unseenUpdates} />
         </nav>
@@ -187,9 +206,7 @@ export default function Sidebar({ isOpen, onToggle, active, profile, comunicados
           {isOpen && (
             <>
               <button
-                onClick={() => {
-                  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
-                }}
+                onClick={openCommandPalette}
                 className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-gray-700 hover:text-gray-500 hover:bg-[#1e1e1e] transition text-[10px] font-mono select-none"
                 title="Abrir paleta de comandos"
               >

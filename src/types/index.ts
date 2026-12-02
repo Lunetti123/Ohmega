@@ -1,10 +1,12 @@
 // ─── Tipos centrais do Ohmega ──────────────────────────────────────────────────
 
+import type { Role } from '../lib/permissions';
+
 export interface Profile {
   id: string;
   name: string;
   email: string;
-  role: 'developer' | 'professora' | 'secretario' | 'admin' | 'member' | 'public';
+  role: Role;
   avatar_url: string | null;
   joined_project_at: string | null;
   notif_push: boolean;
