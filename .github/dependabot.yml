@@ -1,0 +1,36 @@
+# Atualizações automáticas de dependências (Dependabot).
+# npm: um PR por semana com todas as atualizações minor e patch juntas. Atualização major vem em
+# PR separado, para revisar com calma. GitHub Actions: um PR por mês.
+#
+# O xlsx fica de fora de propósito: ele vem do CDN da SheetJS (tarball no package.json), não do
+# registry do npm, e o Dependabot não atualiza esse tipo de dependência. Para subir a versão, troque
+# a URL no package.json (lista em https://cdn.sheetjs.com), rode `npm install` e teste a
+# importação do almoxarifado. Ver o README.
+version: 2
+
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: America/Cuiaba
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-e-patch:
+        update-types:
+          - minor
+          - patch
+    commit-message:
+      prefix: 'chore(deps)'
+    ignore:
+      - dependency-name: xlsx
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: 'chore(ci)'
