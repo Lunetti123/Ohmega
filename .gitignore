@@ -30,3 +30,19 @@ dist-ssr
 # Claude Code e Playwright artifacts
 .claude/
 .playwright-mcp/
+
+# Material local: NUNCA vai para o GitHub
+# Zips, PDFs, logos em alta resolução, relatórios, análises e rascunhos.
+# Índice em _local/README.md
+_local/
+
+# Variantes de .env (só o exemplo pode ser versionado)
+.env.*
+!.env.example
+
+# Estado local de ferramentas e artefatos gerados
+.vercel
+supabase/.temp/
+supabase/.branches/
+*.tsbuildinfo
+coverage/
