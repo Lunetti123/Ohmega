@@ -8,6 +8,7 @@ import {
   parseInventoryText,
   type InventoryState,
 } from '../lib/inventoryImport';
+import { spreadsheetToCsv } from '../lib/spreadsheet';
 import type { ToastType } from './Toast';
 
 interface ImportItem {
@@ -43,11 +44,7 @@ export default function AlmoxarifadoImportModal({ onClose, onImported, addToast 
 
     try {
       if (/\.xlsx?$/i.test(file.name)) {
-        // A biblioteca de planilhas é pesada: só carrega quando alguém escolhe um .xlsx/.xls
-        const XLSX = await import('xlsx');
-        const data = await file.arrayBuffer();
-        const workbook = XLSX.read(data);
-        const csvText = XLSX.utils.sheet_to_csv(workbook.Sheets[workbook.SheetNames[0]]);
+        const csvText = await spreadsheetToCsv(await file.arrayBuffer());
         setText(prev => (prev ? prev + '\n' + csvText : csvText));
         addToast('Planilha lida. Confira o texto e clique em "Ler dados".', 'success');
       } else {
