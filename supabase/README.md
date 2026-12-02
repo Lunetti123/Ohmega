@@ -38,6 +38,19 @@ npx supabase stop
 banco local depois do `db reset`: os valores precisam ser iguais. Se algum campo divergir, alguém mudou produção à mão
 sem migration, ou uma migration nova ainda não foi aplicada lá.
 
+## Tipos do banco (TypeScript)
+
+`src/types/database.types.ts` é gerado a partir do banco local, que reproduz produção. Não edite à mão. Depois de uma
+migration nova, rode `npx supabase db reset` e regenere (PowerShell, na raiz do repositório):
+
+```powershell
+cmd /c "npx supabase gen types typescript --schema public > src\types\database.types.ts"
+npx prettier --write src/types/database.types.ts
+```
+
+O `cmd /c` evita que o PowerShell 5.1 grave o arquivo em UTF-16, e o Prettier é necessário porque a CLI 3.x devolve o
+TypeScript sem formatação.
+
 ## Testes
 
 - `supabase/tests/hotfix-users/`: réplica mínima de `users` e 40 casos do hotfix (Postgres 17 no Docker; o README da
