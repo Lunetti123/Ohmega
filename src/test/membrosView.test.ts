@@ -8,7 +8,6 @@ import {
   getMemberTeams,
   getRoleCfg,
   groupByTeam,
-  parseDbDate,
 } from '../features/membros/view';
 
 function membro(overrides: Partial<Membro> & { id: string }): Membro {
@@ -118,14 +117,5 @@ describe('groupByTeam e getMemberTeams', () => {
     ]);
     expect(getMemberTeams('2', equipes, grouped).map(team => team.name)).toEqual(['Powertrain']);
     expect(getMemberTeams('9', equipes, grouped)).toEqual([]);
-  });
-});
-
-describe('parseDbDate', () => {
-  it('lê a data do banco como dia local, sem voltar um dia por causa do fuso', () => {
-    const date = parseDbDate('2026-03-01');
-    expect(date.getFullYear()).toBe(2026);
-    expect(date.getMonth()).toBe(2);
-    expect(date.getDate()).toBe(1);
   });
 });

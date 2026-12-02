@@ -53,7 +53,7 @@ export function createFakeSupabase() {
   const responders = new Map<string, Responder>();
   const calls: FakeCall[] = [];
   const subscriptions: RealtimeSubscription[] = [];
-  const uploads: { bucket: string; path: string; file: unknown }[] = [];
+  const uploads: { bucket: string; path: string; file: unknown; options?: unknown }[] = [];
   let uploadError: FakeError | null = null;
 
   function from(table: string) {
@@ -134,11 +134,12 @@ export function createFakeSupabase() {
     }),
     auth: {
       getSession: vi.fn(async () => ({ data: { session: null }, error: null })),
+      updateUser: vi.fn(async (): Promise<{ error: FakeError | null }> => ({ error: null })),
     },
     storage: {
       from: (bucket: string) => ({
-        upload: async (path: string, file: unknown) => {
-          uploads.push({ bucket, path, file });
+        upload: async (path: string, file: unknown, options?: unknown) => {
+          uploads.push({ bucket, path, file, options });
           return { error: uploadError };
         },
         getPublicUrl: (path: string) => ({

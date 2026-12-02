@@ -18,7 +18,7 @@ const featureFiles = import.meta.glob('../features/**/*.{ts,tsx}', {
 }) as Record<string, string>;
 
 /** Páginas que já foram quebradas em api + hooks + componentes. Cresce a cada página que fica pronta. */
-const REFATORADAS = ['Membros', 'Comunicados', 'Almoxarifado'];
+const REFATORADAS = ['Membros', 'Comunicados', 'Almoxarifado', 'Profile'];
 
 const LIMITE_DE_LINHAS = 300;
 const SUPABASE_DIRETO = /\bsupabase\s*\.\s*(from|rpc|storage|channel)\b/;

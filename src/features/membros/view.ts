@@ -102,8 +102,3 @@ export function getMemberTeams(
 ): Equipe[] {
   return teams.filter(team => teamMembers[team.id]?.some(row => row.user_id === memberId));
 }
-
-/** Data `AAAA-MM-DD` do banco como o calendário local (sem o deslocamento de fuso do `Date` puro). */
-export function parseDbDate(date: string): Date {
-  return new Date(date + 'T00:00:00');
-}

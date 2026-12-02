@@ -53,11 +53,6 @@
       "count": 1
     }
   },
-  "src/pages/Profile.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 4
-    }
-  },
   "src/pages/ProjetoDetalhe.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 39
