@@ -37,14 +37,6 @@
       "count": 4
     }
   },
-  "src/pages/Dashboard.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 16
-    },
-    "prefer-const": {
-      "count": 1
-    }
-  },
   "src/pages/Horas.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 3
