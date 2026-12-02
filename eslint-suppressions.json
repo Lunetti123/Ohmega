@@ -32,19 +32,9 @@
       "count": 1
     }
   },
-  "src/pages/Almoxarifado.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 7
-    }
-  },
   "src/pages/Auditoria.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 4
-    }
-  },
-  "src/pages/Comunicados.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 5
     }
   },
   "src/pages/Dashboard.tsx": {
@@ -61,11 +51,6 @@
     },
     "@typescript-eslint/no-non-null-asserted-optional-chain": {
       "count": 1
-    }
-  },
-  "src/pages/Membros.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 9
     }
   },
   "src/pages/Profile.tsx": {
