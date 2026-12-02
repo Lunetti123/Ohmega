@@ -1,0 +1,61 @@
+# Integração contínua. Roda em todo PR e em todo push na main.
+# Faz o que se faz na máquina antes de abrir o PR: instala, confere o lint, os tipos, os testes
+# e o build. Não usa secrets: sem as variáveis VITE_*, o app compila normalmente (o cliente do
+# Supabase cai numa configuração inválida e avisa em tempo de execução).
+#
+# O lint também é a trava de "não aumentar os any": o eslint-suppressions.json guarda os erros
+# antigos, então erro novo falha aqui. Quem corrigir erros antigos roda
+# `npx eslint . --prune-suppressions` e commita o arquivo.
+#
+# Para exigir este check na main: Settings > Branches > regra da main > "Require status checks
+# to pass" > marcar "Verificar".
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Permissões mínimas: o workflow só lê o código.
+permissions:
+  contents: read
+
+# Um push novo no mesmo PR cancela a execução anterior. Na main a execução em andamento termina.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  verificar:
+    name: Verificar
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Não instala o hook de commit do Husky: no CI ninguém commita.
+      HUSKY: '0'
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Configurar o Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Tipos
+        run: npx tsc -b
+
+      - name: Testes
+        run: npm test
+
+      - name: Build
+        run: npm run build
