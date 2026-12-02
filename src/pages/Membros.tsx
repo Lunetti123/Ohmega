@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { supabase } from '../lib/supabase';
 import { useProfile } from '../features/auth/useAuth';
+import { changeUserRole } from '../features/membros/api';
 import { logAudit } from '../lib/audit';
 import { exportToCSV } from '../lib/csv';
 import {
@@ -123,9 +124,13 @@ export default function Membros() {
     }
     setChangingRole(userId);
     try {
-      await supabase.from('users').update({ role: newRole }).eq('id', userId);
+      const result = await changeUserRole(userId, newRole);
+      if (!result.ok) {
+        addToast(result.message, result.kind === 'denied' ? 'warning' : 'error');
+        return;
+      }
       await logAudit('Alterou role', `${userName}: → ${newRole}`, 'user', userId);
-      addToast(`Cargo de ${userName} atualizado! ⚡`);
+      addToast(`Cargo de ${userName} atualizado.`);
       fetchAll();
     } catch {
       addToast('Erro ao alterar cargo.', 'error');
