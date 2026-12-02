@@ -1,9 +1,11 @@
-import { useEffect, useState, lazy, Suspense } from 'react';
+import { useEffect, lazy, Suspense } from 'react';
 import { Routes, Route, useNavigate } from 'react-router-dom';
 import { supabase } from './lib/supabase';
 import { useProfileStore } from './stores/useProfileStore';
+import { useCommandPaletteStore } from './stores/useCommandPaletteStore';
 import ErrorBoundary from './components/ErrorBoundary';
 import CommandPalette from './components/CommandPalette';
+import PageLoader from './components/PageLoader';
 
 // Páginas carregadas apenas quando acessadas (lazy loading)
 const Home = lazy(() => import('./pages/Home'));
@@ -22,16 +24,7 @@ const ProjetoDetalhe = lazy(() => import('./pages/ProjetoDetalhe'));
 const Atualizacoes = lazy(() => import('./pages/Atualizacoes'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
-function PageLoader() {
-  return (
-    <div className="min-h-screen bg-[#121212] flex items-center justify-center">
-      <div className="w-8 h-8 border-2 border-ohmega-green border-t-transparent rounded-full animate-spin" />
-    </div>
-  );
-}
-
 function App() {
-  const [cmdOpen, setCmdOpen] = useState(false);
   const navigate = useNavigate();
 
   // Sincroniza o email do auth com a tabela users e trata eventos de recuperação/logout
@@ -70,7 +63,7 @@ function App() {
     function handler(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
         e.preventDefault();
-        setCmdOpen(p => !p);
+        useCommandPaletteStore.getState().toggle();
       }
     }
     window.addEventListener('keydown', handler);
@@ -79,7 +72,7 @@ function App() {
 
   return (
     <ErrorBoundary>
-        <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
+        <CommandPalette />
         <Suspense fallback={<PageLoader />}>
           <Routes>
             <Route path="/" element={<Home />} />

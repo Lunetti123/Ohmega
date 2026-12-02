@@ -5,6 +5,7 @@ import {
   Activity, Megaphone, CalendarDays, Archive, FolderKanban,
   BarChart3, Users, Sparkles, Settings,
 } from 'lucide-react';
+import { useCommandPaletteStore } from '../stores/useCommandPaletteStore';
 
 const PAGES = [
   { label: 'Visão Geral',          path: '/dashboard',    icon: <Activity className="w-4 h-4" /> },
@@ -18,14 +19,11 @@ const PAGES = [
   { label: 'Configurações',        path: '/profile',      icon: <Settings className="w-4 h-4" /> },
 ];
 
-interface Props {
-  open: boolean;
-  onClose: () => void;
-}
-
-export default function CommandPalette({ open, onClose }: Props) {
+export default function CommandPalette() {
   const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement>(null);
+  const open = useCommandPaletteStore(state => state.isOpen);
+  const onClose = useCommandPaletteStore(state => state.close);
 
   useEffect(() => {
     if (open) setTimeout(() => inputRef.current?.focus(), 50);

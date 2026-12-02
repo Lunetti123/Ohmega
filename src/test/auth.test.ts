@@ -48,7 +48,6 @@ import {
   isPasswordRecoveryUrl,
   resolveUserProfile,
   authenticateSession,
-  handleFailedAuthSession,
   signOutClean,
 } from '../lib/auth';
 import { useProfileStore } from '../stores/useProfileStore';
@@ -244,7 +243,7 @@ describe('auth helpers', () => {
     });
   });
 
-  describe('authenticateSession & handleFailedAuthSession', () => {
+  describe('authenticateSession & signOutClean', () => {
     it('returns unauthenticated when there is no session', async () => {
       mockGetSession.mockResolvedValueOnce({ data: { session: null }, error: null });
       const res = await authenticateSession();
@@ -275,23 +274,32 @@ describe('auth helpers', () => {
       expect(res.status).toBe('forbidden');
     });
 
-    it('preserves session and returns error text on network_error instead of calling signOut', async () => {
-      const navigate = vi.fn();
-      const errMsg = await handleFailedAuthSession(
-        { status: 'network_error', error: 'TypeError: Failed to fetch' },
-        navigate,
-      );
-      expect(errMsg).toContain('Supabase');
-      expect(mockSignOut).not.toHaveBeenCalled();
-      expect(navigate).not.toHaveBeenCalled();
-    });
+    it('applies allowedRoles: forbids a member and lets a listed role through', async () => {
+      const row = (role: string) => ({
+        data: {
+          id: 'u-5',
+          name: 'Equipe',
+          email: 'equipe@ohmega.dev',
+          role,
+          avatar_url: null,
+          joined_project_at: null,
+          notif_push: false,
+          notif_email: false,
+          created_at: '2026-01-01T00:00:00Z',
+        },
+        error: null,
+      });
+      const session = { data: { session: { user: { id: 'u-5', email: 'equipe@ohmega.dev' } } }, error: null };
 
-    it('signs out cleanly and navigates with reason on profile_missing', async () => {
-      const navigate = vi.fn();
-      const errMsg = await handleFailedAuthSession({ status: 'profile_missing' }, navigate);
-      expect(errMsg).toBeNull();
-      expect(mockSignOut).toHaveBeenCalledTimes(1);
-      expect(navigate).toHaveBeenCalledWith('/login?reason=profile_missing');
+      mockGetSession.mockResolvedValueOnce(session);
+      mockMaybeSingleSelect.mockResolvedValueOnce(row('member'));
+      const denied = await authenticateSession({ allowedRoles: ['admin', 'secretario'] });
+      expect(denied.status).toBe('forbidden');
+
+      mockGetSession.mockResolvedValueOnce(session);
+      mockMaybeSingleSelect.mockResolvedValueOnce(row('secretario'));
+      const allowed = await authenticateSession({ allowedRoles: ['admin', 'secretario'] });
+      expect(allowed.status).toBe('ok');
     });
 
     it('signOutClean clears store profile and calls supabase.auth.signOut', async () => {

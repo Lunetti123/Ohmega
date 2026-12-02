@@ -8,6 +8,7 @@ import {
 import { supabase } from '../lib/supabase';
 import { signOutClean } from '../lib/auth';
 import { useNotificationStore } from '../stores/useNotificationStore';
+import { useCommandPaletteStore } from '../stores/useCommandPaletteStore';
 import { changelog } from '../data/changelog';
 import { canManageHours, canManageMembers } from '../lib/permissions';
 import Logo from './Logo';
@@ -19,7 +20,7 @@ export type ActivePage =
 interface SidebarProps {
   isOpen: boolean;
   onToggle: () => void;
-  active: ActivePage;
+  active: ActivePage | null;
   profile: any;
   comunicadosBadge?: number;
 }
@@ -64,6 +65,7 @@ const NavItem = memo(function NavItem({
 
 export default function Sidebar({ isOpen, onToggle, active, profile, comunicadosBadge }: SidebarProps) {
   const navigate = useNavigate();
+  const openCommandPalette = useCommandPaletteStore(state => state.open);
   const {
     unreadComunicados, unseenUpdates,
     loadUnreadComunicados, refreshUpdatesBadge,
@@ -189,9 +191,7 @@ export default function Sidebar({ isOpen, onToggle, active, profile, comunicados
           {isOpen && (
             <>
               <button
-                onClick={() => {
-                  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
-                }}
+                onClick={openCommandPalette}
                 className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-gray-700 hover:text-gray-500 hover:bg-[#1e1e1e] transition text-[10px] font-mono select-none"
                 title="Abrir paleta de comandos"
               >
