@@ -12,9 +12,17 @@ O plano completo, a crítica do projeto e o guia de identidade estão em `_local
       do ESLint registrados em `eslint-suppressions.json`
 - [x] Perfil criado por trigger no banco e RLS de `users` endurecida (`20261201_ensure_auth_profile_sync.sql`)
 - [x] Material de apoio fora do git (`_local/`), `README.md`, `CLAUDE.md` e `.env.example`
+- [x] CI no GitHub Actions (lint, tipos, testes e build em todo PR), Dependabot semanal e modelo de PR
+      em `.github/`
+- [x] Dependências de produção sem vulnerabilidade conhecida (`npm audit --omit=dev` dá 0):
+      react-router, ws, dompurify, fflate e zod atualizados; `xlsx` trocado pelo SheetJS 0.20.3, do
+      tarball oficial da SheetJS (o Dependabot não o atualiza: ver o README); `zod` movido para
+      `dependencies`
 
 ## Agora
 
+- [ ] GitHub: proteger a `main` (exigir PR e o check `Verificar` do CI verde, bloquear push direto e
+      force-push)
 - [ ] Painel do Supabase: apagar a function `swift-task` e o secret `OPENAI_API_KEY`; exportar e
       remover as tabelas `ai_sessions`, `ai_messages`, `ai_usage` e `project_ai_reports`
 - [ ] Painel da OpenAI: revogar a chave
@@ -30,6 +38,8 @@ O plano completo, a crítica do projeto e o guia de identidade estão em `_local
 - [ ] Quebrar `ProjetoDetalhe`, `Agenda`, `Dashboard`, `Projetos` e `Membros` (páginas com até 300 linhas)
 - [ ] Banco: baseline de migrations (14 dígitos, sem versão duplicada), RLS de `users` só para membros
       aprovados, hierarquia de cargos, auditoria por trigger, testes de RLS
-- [ ] PWA e push: ícones, quem envie as notificações, CSP sem `unsafe-eval`, trocar o `xlsx`
+- [ ] PWA e push: ícones, quem envie as notificações, CSP sem `unsafe-eval`
 - [ ] Mecânicas: fila de aprovação de membros e captação (editais e parcerias)
-- [ ] CI no GitHub Actions: lint, tipos, testes e build em todo PR
+- [ ] Dependências: sobram 4 avisos moderados no `npm audit` completo (`glob` e `minimatch` dentro do
+      `workbox-build`, só de desenvolvimento, sem correção sem quebra); tirar o `legacy-peer-deps` do
+      `.npmrc` quando o conflito do `ajv` acabar (motivo no arquivo)
