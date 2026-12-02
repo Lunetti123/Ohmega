@@ -89,12 +89,53 @@ describe('Login page', () => {
     expect(await screen.findByText(/tabela users/i)).toBeInTheDocument();
   });
 
+  it('has a visible label on every field', async () => {
+    renderLogin();
+    await waitFor(() => expect(mockCheckConnectivity).toHaveBeenCalled());
+
+    expect(screen.getByLabelText('E-mail')).toBeInTheDocument();
+    expect(screen.getByLabelText('Senha')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Nome')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /Criar conta/i }));
+    expect(screen.getByLabelText('Nome')).toBeInTheDocument();
+    expect(screen.getByLabelText('E-mail')).toBeInTheDocument();
+    expect(screen.getByLabelText('Senha')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Esqueci minha senha/i }));
+    expect(screen.getByLabelText('E-mail')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Senha')).toBeNull();
+  });
+
+  it('uses short, serious texts and no emoji in every mode', async () => {
+    const { container } = renderLogin();
+    await waitFor(() => expect(mockCheckConnectivity).toHaveBeenCalled());
+
+    expect(screen.getByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
+    expect(screen.getByText('Entre com seu e-mail e senha.')).toBeInTheDocument();
+
+    const modes = [
+      () => {},
+      () => fireEvent.click(screen.getByRole('button', { name: /Criar conta/i })),
+      () => {
+        fireEvent.click(screen.getByRole('button', { name: /Já tem conta/i }));
+        fireEvent.click(screen.getByRole('button', { name: /Esqueci minha senha/i }));
+      },
+    ];
+    for (const goToMode of modes) {
+      goToMode();
+      const text = container.textContent ?? '';
+      expect(text).not.toMatch(/\p{Extended_Pictographic}/u);
+      expect(text).not.toMatch(/ultra secret|na f[eé]|engenheiro|mais top/i);
+    }
+  });
+
   it('toggles password visibility for mobile usability', async () => {
     renderLogin();
 
     await waitFor(() => expect(mockCheckConnectivity).toHaveBeenCalled());
 
-    const passwordInput = screen.getByPlaceholderText(/senha ultra secreta/i) as HTMLInputElement;
+    const passwordInput = screen.getByLabelText('Senha') as HTMLInputElement;
     expect(passwordInput.type).toBe('password');
 
     const toggleBtn = screen.getByRole('button', { name: 'Mostrar senha' });
@@ -103,6 +144,16 @@ describe('Login page', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Ocultar senha' }));
     expect(passwordInput.type).toBe('password');
+  });
+
+  it('asks for every field before trying to sign in', async () => {
+    renderLogin();
+    await waitFor(() => expect(mockCheckConnectivity).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Preencha todos os campos para continuar.');
+    expect(mockSignInWithPassword).not.toHaveBeenCalled();
   });
 
   it('trims email and navigates to dashboard when credentials and profile succeed', async () => {
@@ -122,13 +173,13 @@ describe('Login page', () => {
 
     renderLogin();
 
-    fireEvent.change(screen.getByPlaceholderText(/e-mail mais top/i), {
+    fireEvent.change(screen.getByLabelText('E-mail'), {
       target: { value: '  LucasCites2@gmail.com  ' },
     });
-    fireEvent.change(screen.getByPlaceholderText(/senha ultra secreta/i), {
+    fireEvent.change(screen.getByLabelText('Senha'), {
       target: { value: 'secret123' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Entrar no Sistema/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
 
     await waitFor(() => {
       expect(mockSignInWithPassword).toHaveBeenCalledWith({
@@ -148,13 +199,13 @@ describe('Login page', () => {
 
     renderLogin();
 
-    fireEvent.change(screen.getByPlaceholderText(/e-mail mais top/i), {
+    fireEvent.change(screen.getByLabelText('E-mail'), {
       target: { value: 'semperfil@gmail.com' },
     });
-    fireEvent.change(screen.getByPlaceholderText(/senha ultra secreta/i), {
+    fireEvent.change(screen.getByLabelText('Senha'), {
       target: { value: 'secret123' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Entrar no Sistema/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
 
     expect(await screen.findByText(/tabela users/i)).toBeInTheDocument();
     expect(mockSignOut).toHaveBeenCalledTimes(1);
@@ -169,19 +220,41 @@ describe('Login page', () => {
 
     renderLogin();
 
-    fireEvent.click(screen.getByRole('button', { name: /Ainda não é membro/i }));
-    fireEvent.change(screen.getByPlaceholderText(/Como a galera te chama/i), {
+    fireEvent.click(screen.getByRole('button', { name: /Criar conta/i }));
+    fireEvent.change(screen.getByLabelText('Nome'), {
       target: { value: 'Novo Membro' },
     });
-    fireEvent.change(screen.getByPlaceholderText(/e-mail mais top/i), {
+    fireEvent.change(screen.getByLabelText('E-mail'), {
       target: { value: 'novo@ohmega.dev' },
     });
-    fireEvent.change(screen.getByPlaceholderText(/senha ultra secreta/i), {
+    fireEvent.change(screen.getByLabelText('Senha'), {
       target: { value: '123456' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Registrar e Entrar/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Criar conta' }));
 
     expect(await screen.findByText(/Confirme seu e-mail/i)).toBeInTheDocument();
+    expect(screen.getByText(/administrador precisa aprovar seu acesso/i)).toBeInTheDocument();
+  });
+
+  it('says an administrator must approve the account when signUp already returns a session', async () => {
+    mockSignUp.mockResolvedValueOnce({
+      data: { user: { id: 'u-new', email: 'novo@ohmega.dev' }, session: { access_token: 'token' } },
+      error: null,
+    });
+    mockMaybeSingleSelect.mockResolvedValueOnce({ data: null, error: null });
+
+    renderLogin();
+
+    fireEvent.click(screen.getByRole('button', { name: /Criar conta/i }));
+    fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Novo Membro' } });
+    fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: 'novo@ohmega.dev' } });
+    fireEvent.change(screen.getByLabelText('Senha'), { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Criar conta' }));
+
+    expect(
+      await screen.findByText('Conta criada. Um administrador precisa aprovar seu acesso.'),
+    ).toBeInTheDocument();
+    expect(mockNavigate).not.toHaveBeenCalledWith('/dashboard');
   });
 
   it('shows Supabase offline message when signIn fails with network error', async () => {
@@ -189,13 +262,13 @@ describe('Login page', () => {
 
     renderLogin();
 
-    fireEvent.change(screen.getByPlaceholderText(/e-mail mais top/i), {
+    fireEvent.change(screen.getByLabelText('E-mail'), {
       target: { value: 'lucascites2@gmail.com' },
     });
-    fireEvent.change(screen.getByPlaceholderText(/senha ultra secreta/i), {
+    fireEvent.change(screen.getByLabelText('Senha'), {
       target: { value: '123456' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Entrar no Sistema/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
 
     expect(await screen.findByText(/pausado por inatividade/i)).toBeInTheDocument();
   });

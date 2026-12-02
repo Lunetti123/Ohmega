@@ -1,35 +1,29 @@
-import { useNavigate } from 'react-router-dom';
-import { Home, AlertTriangle } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import Logo from '../components/Logo';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 export default function NotFound() {
-  const navigate = useNavigate();
+  useDocumentTitle('Página não encontrada');
 
   return (
-    <div className="min-h-screen bg-[#121212] flex items-center justify-center p-6">
-      <div className="max-w-md w-full text-center space-y-8">
-        <div className="space-y-2">
-          <p className="text-ohmega-green font-mono text-5xl font-black tracking-widest">404</p>
-          <div className="flex justify-center">
-            <div className="w-16 h-16 rounded-full bg-yellow-500/10 flex items-center justify-center">
-              <AlertTriangle className="w-8 h-8 text-yellow-400" />
-            </div>
-          </div>
-          <h1 className="text-2xl font-bold text-white mt-4">Página não encontrada</h1>
-          <p className="text-gray-400 text-sm">
-            O endereço que você acessou não existe ou foi movido.
-          </p>
+    <div className="flex min-h-screen items-center justify-center bg-night p-6 text-soft">
+      <main className="w-full max-w-md text-center">
+        <Logo variant="full" size={40} className="mx-auto" />
+
+        <p className="mt-12 text-xs font-bold uppercase tracking-[0.12em] text-ohmega-green">Erro 404</p>
+        <h1 className="mt-3 text-3xl font-extrabold">Página não encontrada</h1>
+        <p className="mt-4 text-night-mute">O endereço que você acessou não existe ou foi movido.</p>
+        <p className="mt-2 text-sm text-night-dim">Circuito aberto: este caminho não leva a lugar nenhum.</p>
+
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
+          <Link to="/" className="btn-primary sm:min-w-44">
+            Voltar ao início
+          </Link>
+          <Link to="/dashboard" className="btn-secondary sm:min-w-44">
+            Ir para o painel
+          </Link>
         </div>
-
-        <button
-          onClick={() => navigate('/dashboard')}
-          className="inline-flex items-center gap-2 px-6 py-3 bg-ohmega-green text-ohmega-dark font-bold rounded-xl hover:bg-emerald-400 transition-all active:scale-95"
-        >
-          <Home className="w-4 h-4" />
-          Voltar ao início
-        </button>
-
-        <p className="text-gray-800 text-xs font-mono">Ohmega · UFMT</p>
-      </div>
+      </main>
     </div>
   );
 }
