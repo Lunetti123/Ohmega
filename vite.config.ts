@@ -15,6 +15,9 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: './src/test/setup.ts',
+    // Os testes de página renderizam telas inteiras no jsdom; com a máquina (ou o CI) ocupada, o limite
+    // padrão de 5 s estoura em testes que passam em 2 s numa máquina livre.
+    testTimeout: 15000,
     exclude: ['node_modules', 'dist', '_local/**'],
   },
   plugins: [
