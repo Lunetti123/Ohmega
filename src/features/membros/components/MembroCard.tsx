@@ -1,6 +1,7 @@
 import { Shield, CalendarDays, Mail } from 'lucide-react';
 import type { Equipe, Membro } from '../types';
-import { getRoleCfg, parseDbDate, type CargoOption } from '../view';
+import { parseDbDate } from '../../../lib/dates';
+import { getRoleCfg, type CargoOption } from '../view';
 
 interface MembroCardProps {
   member: Membro;

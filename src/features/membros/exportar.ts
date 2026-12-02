@@ -2,7 +2,8 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { exportToCSV } from '../../lib/csv';
 import type { Equipe, Membro, MembroEquipe } from './types';
-import { getExportRoleLabel, getMemberTeams, parseDbDate } from './view';
+import { parseDbDate } from '../../lib/dates';
+import { getExportRoleLabel, getMemberTeams } from './view';
 
 interface DadosExportacao {
   members: Membro[];
