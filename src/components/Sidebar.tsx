@@ -1,12 +1,12 @@
 import { useNavigate } from 'react-router-dom';
-import { useEffect, memo } from 'react';
+import { useEffect, useRef, memo } from 'react';
 import {
   Calendar as CalendarIcon, Users, LogOut, Activity,
   FolderKanban, Menu, BarChart3, Megaphone, Archive, Sparkles,
   User as UserIcon, Clock
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import { signOutClean } from '../lib/auth';
+import { useAuth } from '../features/auth/useAuth';
 import { useNotificationStore } from '../stores/useNotificationStore';
 import { useCommandPaletteStore } from '../stores/useCommandPaletteStore';
 import { changelog } from '../data/changelog';
@@ -21,7 +21,6 @@ interface SidebarProps {
   isOpen: boolean;
   onToggle: () => void;
   active: ActivePage | null;
-  profile: any;
   comunicadosBadge?: number;
 }
 
@@ -63,8 +62,9 @@ const NavItem = memo(function NavItem({
   );
 });
 
-export default function Sidebar({ isOpen, onToggle, active, profile, comunicadosBadge }: SidebarProps) {
+export default function Sidebar({ isOpen, onToggle, active, comunicadosBadge }: SidebarProps) {
   const navigate = useNavigate();
+  const { profile, signOut } = useAuth();
   const openCommandPalette = useCommandPaletteStore(state => state.open);
   const {
     unreadComunicados, unseenUpdates,
@@ -72,6 +72,13 @@ export default function Sidebar({ isOpen, onToggle, active, profile, comunicados
     markComunicadosRead, markUpdatesRead,
   } = useNotificationStore();
 
+  // Página ativa lida pelo canal de realtime, que não pode ser refeito a cada navegação.
+  const activeRef = useRef(active);
+  useEffect(() => {
+    activeRef.current = active;
+  }, [active]);
+
+  // Badge de comunicados: recalcula a cada página (na de comunicados, zera).
   useEffect(() => {
     if (!profile?.id) return;
 
@@ -80,19 +87,27 @@ export default function Sidebar({ isOpen, onToggle, active, profile, comunicados
     } else {
       loadUnreadComunicados(profile.id, localStorage.getItem('comunicados_last_seen'));
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.id, active]);
+
+  // Realtime: uma assinatura por usuário, que dura enquanto a Sidebar existe. Refazê-la a cada
+  // rota não funciona: o canal antigo ainda está saindo e o realtime-js o devolve no lugar do novo.
+  useEffect(() => {
+    if (!profile?.id) return;
+    const userId = profile.id;
 
     const channel = supabase
       .channel('sidebar-comunicados')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'comunicados' }, () => {
-        if (active !== 'comunicados') {
-          loadUnreadComunicados(profile.id, localStorage.getItem('comunicados_last_seen'));
+        if (activeRef.current !== 'comunicados') {
+          loadUnreadComunicados(userId, localStorage.getItem('comunicados_last_seen'));
         }
       })
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile?.id, active]);
+  }, [profile?.id]);
 
   // Badge de atualizações não vistas
   useEffect(() => {
@@ -105,7 +120,7 @@ export default function Sidebar({ isOpen, onToggle, active, profile, comunicados
   }, [active]);
 
   const handleLogout = async () => {
-    await signOutClean();
+    await signOut();
     navigate('/');
   };
 

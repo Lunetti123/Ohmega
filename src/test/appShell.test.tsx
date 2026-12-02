@@ -12,7 +12,6 @@ vi.mock('../components/Sidebar', async () => {
       isOpen: boolean;
       onToggle: () => void;
       active: string | null;
-      profile: { name: string };
     }) {
       React.useEffect(() => {
         mocks.sidebarMounts += 1;
@@ -23,7 +22,6 @@ vi.mock('../components/Sidebar', async () => {
           'data-testid': 'sidebar',
           'data-active': String(props.active),
           'data-open': String(props.isOpen),
-          'data-user': props.profile?.name,
         },
         React.createElement('button', { onClick: props.onToggle }, 'alternar pela sidebar'),
       );
@@ -33,29 +31,6 @@ vi.mock('../components/Sidebar', async () => {
 
 import AppShell from '../components/AppShell';
 import { getActivePage, useShell } from '../components/shellState';
-import { AuthContext, type AuthContextValue } from '../features/auth/authContext';
-import type { Profile } from '../types';
-
-const profile: Profile = {
-  id: 'u-1',
-  name: 'Lucas',
-  email: 'lucas@ohmega.dev',
-  role: 'member',
-  avatar_url: null,
-  joined_project_at: null,
-  notif_push: false,
-  notif_email: false,
-  created_at: '2026-01-01T00:00:00Z',
-};
-
-const auth: AuthContextValue = {
-  status: 'authenticated',
-  profile,
-  error: null,
-  reason: null,
-  refresh: vi.fn(async () => profile),
-  signOut: vi.fn(async () => {}),
-};
 
 function Page({ name }: { name: string }) {
   const { sidebarOpen, toggleSidebar } = useShell();
@@ -75,19 +50,17 @@ function GoTo({ to }: { to: string }) {
 
 function renderShell(initialPath = '/dashboard') {
   return render(
-    <AuthContext.Provider value={auth}>
-      <MemoryRouter initialEntries={[initialPath]}>
-        <GoTo to="/agenda" />
-        <GoTo to="/projetos/abc" />
-        <Routes>
-          <Route element={<AppShell />}>
-            <Route path="/dashboard" element={<Page name="dashboard" />} />
-            <Route path="/agenda" element={<Page name="agenda" />} />
-            <Route path="/projetos/:id" element={<Page name="projeto" />} />
-          </Route>
-        </Routes>
-      </MemoryRouter>
-    </AuthContext.Provider>,
+    <MemoryRouter initialEntries={[initialPath]}>
+      <GoTo to="/agenda" />
+      <GoTo to="/projetos/abc" />
+      <Routes>
+        <Route element={<AppShell />}>
+          <Route path="/dashboard" element={<Page name="dashboard" />} />
+          <Route path="/agenda" element={<Page name="agenda" />} />
+          <Route path="/projetos/:id" element={<Page name="projeto" />} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
   );
 }
 
@@ -132,11 +105,10 @@ describe('AppShell', () => {
     setWindowWidth(1024);
   });
 
-  it('mostra uma Sidebar só, com o perfil de quem está logado e a página da rota marcada', () => {
+  it('mostra uma Sidebar só, com a página da rota marcada', () => {
     renderShell('/dashboard');
 
     expect(screen.getAllByTestId('sidebar')).toHaveLength(1);
-    expect(screen.getByTestId('sidebar')).toHaveAttribute('data-user', 'Lucas');
     expect(screen.getByTestId('sidebar')).toHaveAttribute('data-active', 'dashboard');
     expect(screen.getByText('página dashboard')).toBeInTheDocument();
   });

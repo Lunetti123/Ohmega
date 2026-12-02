@@ -1,6 +1,5 @@
 import { Suspense, useCallback, useMemo, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
-import { useProfile } from '../features/auth/useAuth';
 import PageLoader from './PageLoader';
 import Sidebar from './Sidebar';
 import { ShellContext, getActivePage } from './shellState';
@@ -11,7 +10,6 @@ import { ShellContext, getActivePage } from './shellState';
  * páginas o acionam por useShell().
  */
 export default function AppShell() {
-  const profile = useProfile();
   const { pathname } = useLocation();
   // Aberta no desktop e fechada no celular, como cada página já fazia.
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 768);
@@ -21,12 +19,7 @@ export default function AppShell() {
   return (
     <ShellContext.Provider value={shell}>
       <div className="min-h-screen bg-ohmega-dark text-white flex overflow-hidden">
-        <Sidebar
-          isOpen={sidebarOpen}
-          onToggle={toggleSidebar}
-          active={getActivePage(pathname)}
-          profile={profile}
-        />
+        <Sidebar isOpen={sidebarOpen} onToggle={toggleSidebar} active={getActivePage(pathname)} />
         <Suspense
           fallback={
             <div className="flex-1">
