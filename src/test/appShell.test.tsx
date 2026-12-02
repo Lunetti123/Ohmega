@@ -30,7 +30,7 @@ vi.mock('../components/Sidebar', async () => {
 });
 
 import AppShell from '../components/AppShell';
-import { getActivePage, useShell } from '../components/shellState';
+import { getActivePage, isFixedHeightPage, useShell } from '../components/shellState';
 
 function Page({ name }: { name: string }) {
   const { sidebarOpen, toggleSidebar } = useShell();
@@ -53,11 +53,13 @@ function renderShell(initialPath = '/dashboard') {
     <MemoryRouter initialEntries={[initialPath]}>
       <GoTo to="/agenda" />
       <GoTo to="/projetos/abc" />
+      <GoTo to="/atualizacoes" />
       <Routes>
         <Route element={<AppShell />}>
           <Route path="/dashboard" element={<Page name="dashboard" />} />
           <Route path="/agenda" element={<Page name="agenda" />} />
           <Route path="/projetos/:id" element={<Page name="projeto" />} />
+          <Route path="/atualizacoes" element={<Page name="atualizações" />} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -95,10 +97,43 @@ describe('getActivePage', () => {
   );
 });
 
+describe('isFixedHeightPage', () => {
+  it('só as Atualizações rolam por dentro, com a moldura na altura da janela', () => {
+    expect(isFixedHeightPage('/atualizacoes')).toBe(true);
+    for (const pathname of [
+      '/dashboard',
+      '/agenda',
+      '/projetos/9f2c',
+      '/membros',
+      '/profile',
+      '/',
+    ]) {
+      expect(isFixedHeightPage(pathname)).toBe(false);
+    }
+  });
+});
+
 describe('AppShell', () => {
   beforeEach(() => {
     mocks.sidebarMounts = 0;
     setWindowWidth(1024);
+  });
+
+  it('a moldura cresce com o conteúdo, menos nas Atualizações (altura da janela)', () => {
+    renderShell('/dashboard');
+    const frame = screen.getByTestId('sidebar').parentElement as HTMLElement;
+    expect(frame).toHaveClass('min-h-screen');
+    expect(frame).not.toHaveClass('h-screen');
+
+    fireEvent.click(screen.getByText('ir para /atualizacoes'));
+    expect(screen.getByText('página atualizações')).toBeInTheDocument();
+    expect(screen.getByTestId('sidebar').parentElement).toBe(frame); // o mesmo elemento, só muda a classe
+    expect(frame).toHaveClass('h-screen');
+    expect(frame).not.toHaveClass('min-h-screen');
+
+    fireEvent.click(screen.getByText('ir para /agenda'));
+    expect(frame).toHaveClass('min-h-screen');
+    expect(frame).not.toHaveClass('h-screen');
   });
 
   afterEach(() => {

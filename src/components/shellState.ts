@@ -33,6 +33,19 @@ const ACTIVE_BY_SEGMENT = new Map<string, ActivePage>([
   ['atualizacoes', 'atualizacoes'],
 ]);
 
+/**
+ * Páginas que rolam por dentro: a moldura tem a altura da janela, a Sidebar fica parada (o menu
+ * rola dentro dela) e só o conteúdo da página rola. As demais crescem com o conteúdo e rolam com
+ * o documento.
+ */
+const FIXED_HEIGHT_PAGES: ReadonlySet<ActivePage> = new Set<ActivePage>(['atualizacoes']);
+
+/** A rota usa a moldura de altura fixa (ver FIXED_HEIGHT_PAGES). */
+export function isFixedHeightPage(pathname: string): boolean {
+  const active = getActivePage(pathname);
+  return active !== null && FIXED_HEIGHT_PAGES.has(active);
+}
+
 /** Item da Sidebar que corresponde à rota. Rota que não está no menu devolve null. */
 export function getActivePage(pathname: string): ActivePage | null {
   const segment = pathname.split('/')[1] ?? '';

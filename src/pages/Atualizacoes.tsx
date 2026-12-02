@@ -47,8 +47,7 @@ export default function Atualizacoes() {
 
   return (
     <>
-      {/* h-screen: a página rola por dentro, com o cabeçalho fixo, e a Sidebar fica parada */}
-      <main className="flex-1 h-screen overflow-y-auto">
+      <main className="flex-1 overflow-y-auto">
         {/* Header */}
         <div className="sticky top-0 z-10 bg-[#121212]/90 backdrop-blur-sm border-b border-gray-800 px-4 md:px-8 py-4 flex items-center gap-4">
           <button

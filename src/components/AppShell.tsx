@@ -2,7 +2,7 @@ import { Suspense, useCallback, useMemo, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import PageLoader from './PageLoader';
 import Sidebar from './Sidebar';
-import { ShellContext, getActivePage } from './shellState';
+import { ShellContext, getActivePage, isFixedHeightPage } from './shellState';
 
 /**
  * Moldura das telas internas: uma Sidebar só, que continua montada quando a rota muda, e o
@@ -16,9 +16,12 @@ export default function AppShell() {
   const toggleSidebar = useCallback(() => setSidebarOpen(open => !open), []);
   const shell = useMemo(() => ({ sidebarOpen, toggleSidebar }), [sidebarOpen, toggleSidebar]);
 
+  // Altura fixa só nas páginas que rolam por dentro; nas outras a moldura cresce com o conteúdo.
+  const height = isFixedHeightPage(pathname) ? 'h-screen' : 'min-h-screen';
+
   return (
     <ShellContext.Provider value={shell}>
-      <div className="min-h-screen bg-ohmega-dark text-white flex overflow-hidden">
+      <div className={`${height} bg-ohmega-dark text-white flex overflow-hidden`}>
         <Sidebar isOpen={sidebarOpen} onToggle={toggleSidebar} active={getActivePage(pathname)} />
         <Suspense
           fallback={
