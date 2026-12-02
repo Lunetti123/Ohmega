@@ -10,11 +10,16 @@ O plano completo, a crítica do projeto e o guia de identidade estão em `_local
 - [x] Importação do almoxarifado sem IA: CSV ou Excel, modelo para baixar e pré-visualização
 - [x] Hook de commit funcionando no Windows (`lint-staged` direto, sem `npx`) e erros antigos
       do ESLint registrados em `eslint-suppressions.json`
-- [x] Perfil criado por trigger no banco e RLS de `users` endurecida (`20261201_ensure_auth_profile_sync.sql`)
+- [x] Migration `20261201_ensure_auth_profile_sync.sql` escrita (ainda não aplicada em produção: ver "Agora")
+- [x] `AuthProvider`, rotas protegidas por `RequireAuth`, `<Sidebar>` único no `AppShell` e cargos e
+      permissões em `src/lib/permissions.ts`
 - [x] Material de apoio fora do git (`_local/`), `README.md`, `CLAUDE.md` e `.env.example`
 
 ## Agora
 
+- [ ] **Banco de produção, urgente**: aplicar o hotfix de segurança da tabela `users` (a migration
+      `20261201` não está aplicada e as políticas de `users` estão largas demais); roteiro e testes em
+      `_local/analise/hotfix-users/LEIA-ME.md`. Até lá, deixar o cadastro novo desligado no painel de Auth
 - [ ] Painel do Supabase: apagar a function `swift-task` e o secret `OPENAI_API_KEY`; exportar e
       remover as tabelas `ai_sessions`, `ai_messages`, `ai_usage` e `project_ai_reports`
 - [ ] Painel da OpenAI: revogar a chave
@@ -25,8 +30,7 @@ O plano completo, a crítica do projeto e o guia de identidade estão em `_local
 
 ## Depois
 
-- [ ] Fundação: tipos do banco gerados (`supabase gen types`), `AuthProvider` com rotas protegidas e
-      um único `<Sidebar>`, cargos e permissões em `src/lib/permissions.ts`
+- [ ] Fundação: tipos do banco gerados (`supabase gen types`) no lugar dos `any` das páginas
 - [ ] Quebrar `ProjetoDetalhe`, `Agenda`, `Dashboard`, `Projetos` e `Membros` (páginas com até 300 linhas)
 - [ ] Banco: baseline de migrations (14 dígitos, sem versão duplicada), RLS de `users` só para membros
       aprovados, hierarquia de cargos, auditoria por trigger, testes de RLS
