@@ -1,50 +1,91 @@
-# ⚡ Projeto Ohmega - Sistema de Gestão
+# Ohmega Web
 
-O **Ohmega Web** é um sistema completo de nível Enterprise para gerenciamento de projetos, controle de peças e almoxarifado, agenda corporativa e gestão de membros da equipe.
+Sistema interno da equipe **Ohmega**, projeto de extensão de mobilidade elétrica da Engenharia
+Elétrica da UFMT. Reúne projetos e tarefas, agenda, horas, almoxarifado, comunicados e membros.
 
-## 🚀 Funcionalidades Principais
+## O que tem
 
-- **📊 Dashboard Interativo**: Visão geral de próximos prazos, controle de atividades e calendário rápido.
-- **📅 Agenda Oficial (Nível Enterprise)**: 
-  - 16 tipos diferentes de eventos com cores e emojis personalizados.
-  - Seleção e delegação de membros responsáveis, com acompanhamento de %.
-  - Níveis de prioridade (Baixa, Média, Alta) e Status dinâmicos.
-  - Recorrência de eventos automatizada.
-- **📦 Relatório de Almoxarifado**: Gestão do inventário (estoque) da organização.
-- **🔧 Peças e Projetos**: Plataforma para administrar aquisições, montagens e peças.
-- **🕵️ Auditoria Completa**: Linha do tempo de atividades registrando exatamente "quem, quando e o que" mexeu no sistema.
-- **⚙️ Configurações & Perfil**: Painel do usuário para atualização de foto, email, senhas e acompanhamento de cargo.
+- **Visão geral:** próximos prazos, minhas tarefas e a atividade do dia.
+- **Projetos e atividades:** tarefas em quadro (kanban), membros, diário de atividades com fotos
+  e horas, arquivos e comentários.
+- **Agenda:** eventos com recorrência, responsáveis e progresso.
+- **Almoxarifado:** itens, estados, empréstimos e importação por planilha (CSV ou Excel).
+- **Horas:** registro e consulta por pessoa e por projeto.
+- **Comunicados:** avisos para a equipe, com fixação e controle de leitura.
+- **Gerir equipe:** membros, cargos, equipes e aprovação de novos acessos.
+- **Auditoria:** quem fez o quê e quando.
+- **PWA:** instalável no celular (os ícones ainda estão por fazer; ver `TASKS.md`).
 
----
+## Tecnologias
 
-## 🛠️ Tecnologias Utilizadas
-- **Frontend**: [React.js](https://reactjs.org/) + [Vite](https://vitejs.dev/) + TypeScript
-- **Estilização**: TailwindCSS + Componentes reativos e micro-animações (UI Moderna)
-- **Backend & Banco de Dados**: [Supabase](https://supabase.com/) (PostgreSQL + RLS + Storage para arquivos)
-- **Ícones**: Lucide React
+React 19, Vite, TypeScript, Tailwind CSS 4, Zustand, React Router, Supabase (Postgres, RLS,
+Auth e Storage) e Vercel. Testes com Vitest.
 
----
+## Como rodar
 
-## 💻 Como Rodar o Projeto Localmente
+Precisa de Node.js 22 ou mais novo (testado na 24) e de um projeto no Supabase.
 
-**1. Clone este repositório**
 ```bash
 git clone https://github.com/Lunetti123/Ohmega.git
 cd Ohmega
-```
-
-**2. Instale as dependências**
-```bash
 npm install
 ```
 
-**3. Inicie o servidor local**
+Crie o `.env.local` a partir do exemplo e preencha as variáveis (no PowerShell:
+`Copy-Item .env.example .env.local`):
+
+| Variável | Para que serve |
+|---|---|
+| `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` | conexão com o Supabase (só a chave anon, que é pública) |
+| `VITE_VAPID_PUBLIC_KEY` | notificações push (chave pública) |
+| `VITE_EMAILJS_SERVICE_ID`, `VITE_EMAILJS_TEMPLATE_ID` e `VITE_EMAILJS_PUBLIC_KEY` | e-mails pelo EmailJS |
+| `VITE_SENTRY_DSN` | monitoramento de erros (opcional) |
+
 ```bash
 npm run dev
 ```
 
-> **Atenção:** As chaves de acesso ao banco de dados estão neste repositório dentro do arquivo `.env.local` propositalmente (para uso privado da equipe). Mantenha este repositório **sempre** configurado como Privado.
+O `.env.local` nunca vai para o git. Chave `service_role` nunca entra no front nem no repositório.
 
----
+## Scripts
 
-*Desenvolvido na fé, na organização e de alto nível! 🔌⚙️*
+| Comando | O que faz |
+|---|---|
+| `npm run dev` | servidor de desenvolvimento |
+| `npm run build` | confere os tipos (`tsc -b`) e gera a versão de produção em `dist/` |
+| `npm run lint` | ESLint (o `eslint-suppressions.json` registra os erros antigos; erro novo falha) |
+| `npm test` | testes com Vitest |
+
+## Pastas
+
+```
+src/
+  pages/        telas (uma rota por arquivo)
+  components/   componentes compartilhados
+  lib/          acesso ao Supabase, autenticação, CSV, importação do almoxarifado, e-mail, push
+  hooks/        hooks reutilizáveis
+  stores/       estado global (Zustand)
+  data/         changelog exibido na tela de Atualizações
+  types/        tipos compartilhados
+  test/         testes
+public/         arquivos estáticos
+supabase/
+  migrations/   SQL aplicado ao banco (ver TASKS.md: a baseline ainda será refeita)
+  reference/    políticas de RLS aplicadas à mão
+```
+
+## Banco e deploy
+
+- **Supabase:** a segurança depende das políticas de RLS. O retrato delas está em
+  `supabase/reference/rls-policies.sql`; o histórico de alterações, em `supabase/migrations/`.
+- **Vercel:** o `vercel.json` faz o rewrite para a SPA e define os cabeçalhos de segurança.
+  As variáveis de ambiente ficam no painel da Vercel.
+- Quem sobe para a `main` publica em produção. Trabalhe em branch e abra PR.
+
+## Contribuindo
+
+- Branch `tipo/descricao` (`feat/`, `fix/`, `chore/`, `refactor/`) e PR para a `main`.
+- Commits em português: `tipo(escopo): descrição`.
+- O hook de commit roda o ESLint nos arquivos alterados. Rode `npm run lint`, `npm test` e
+  `npm run build` antes de abrir o PR.
+- As tarefas em andamento estão em `TASKS.md`.

@@ -4,11 +4,18 @@ import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
+  server: {
+    watch: {
+      // _local/ guarda material que não faz parte do app (zips, PDFs, logos). Sem este ignore o
+      // Vite observa esses arquivos e, no Windows, chegou a cair com EBUSY.
+      ignored: ['**/_local/**', '**/.claude/**', '**/.playwright-mcp/**'],
+    },
+  },
   test: {
     environment: 'jsdom',
     globals: true,
     setupFiles: './src/test/setup.ts',
-    exclude: ['node_modules', 'dist'],
+    exclude: ['node_modules', 'dist', '_local/**'],
   },
   plugins: [
     react(),
