@@ -183,11 +183,18 @@ export function createFakeSupabase() {
     callsTo(table: string, op?: FakeCall['op']) {
       return calls.filter(call => call.table === table && (!op || call.op === op));
     },
-    /** Dispara um evento do realtime (`INSERT`, `UPDATE` ou `DELETE`) para quem assinou a tabela. */
+    /**
+     * Dispara um evento do realtime (`INSERT`, `UPDATE` ou `DELETE`) para quem assinou a tabela
+     * com esse evento ou com `'*'`. Como no Supabase de verdade, o payload chega com `eventType`.
+     */
     emitRealtime(event: string, table: string, payload: unknown) {
+      const full =
+        typeof payload === 'object' && payload !== null
+          ? { eventType: event, ...payload }
+          : payload;
       subscriptions
-        .filter(sub => sub.event === event && sub.table === table)
-        .forEach(sub => sub.callback(payload));
+        .filter(sub => (sub.event === event || sub.event === '*') && sub.table === table)
+        .forEach(sub => sub.callback(full));
     },
     /** Assinaturas de realtime que continuam ativas. */
     get activeSubscriptions() {
