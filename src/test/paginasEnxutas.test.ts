@@ -27,6 +27,7 @@ const REFATORADAS = [
   'Projetos',
   'Dashboard',
   'Agenda',
+  'ProjetoDetalhe',
 ];
 
 const LIMITE_DE_LINHAS = 300;
