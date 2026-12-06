@@ -14,6 +14,10 @@ O plano completo, a crítica do projeto e o guia de identidade estão em `_local
 - [x] `AuthProvider`, rotas protegidas por `RequireAuth`, `<Sidebar>` único no `AppShell` e cargos e
       permissões em `src/lib/permissions.ts`
 - [x] Material de apoio fora do git (`_local/`), `README.md`, `CLAUDE.md` e `.env.example`
+- [x] Páginas quebradas: `ProjetoDetalhe`, `Agenda`, `Dashboard`, `Projetos`, `Membros`, `Profile`,
+      `Comunicados`, `Almoxarifado` e `Login` agora têm até 300 linhas, com o acesso ao banco em
+      `src/features/<área>/api.ts`, estado em hooks e blocos de tela em `components/`; cada uma tem teste
+      de renderização, e `src/test/paginasEnxutas.test.ts` barra página nova com mais de 300 linhas
 
 ## Agora
 
@@ -31,7 +35,10 @@ O plano completo, a crítica do projeto e o guia de identidade estão em `_local
 ## Depois
 
 - [ ] Fundação: tipos do banco gerados (`supabase gen types`) no lugar dos `any` das páginas
-- [ ] Quebrar `ProjetoDetalhe`, `Agenda`, `Dashboard`, `Projetos` e `Membros` (páginas com até 300 linhas)
+- [ ] Levar para `src/features/<área>/api.ts` o acesso direto ao Supabase que sobrou em `Horas`,
+      `Auditoria`, `ActivityTimeline`, `AlmoxarifadoImportModal` e `TeamRoleModal`, e trocar o
+      `select('*')` de `Auditoria`, `ActivityTimeline`, `useSupabaseCRUD`, `lib/auth.ts` e
+      `useProfileStore` por lista de colunas
 - [ ] Banco: baseline de migrations (14 dígitos, sem versão duplicada), RLS de `users` só para membros
       aprovados, hierarquia de cargos, auditoria por trigger, testes de RLS
 - [ ] PWA e push: ícones, quem envie as notificações, CSP sem `unsafe-eval`, trocar o `xlsx`
