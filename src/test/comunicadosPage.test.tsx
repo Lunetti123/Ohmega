@@ -354,9 +354,12 @@ describe('página Comunicados', () => {
         ? { data: [cheia[49], item('extra', { title: 'Item extra' })] }
         : { data: cheia };
     });
-    await abrir();
+    // Com 50 cartões na tela, consulta por papel e nome é lenta (leva segundos com a suíte toda em
+    // paralelo): aqui espera e busca por texto, e não usa o `abrir()` (que espera um título por papel)
+    renderPage(<Comunicados />);
+    await screen.findByText('Item 0');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Carregar mais' }));
+    fireEvent.click(screen.getByText('Carregar mais'));
 
     expect(await screen.findByText('Item extra')).toBeInTheDocument();
     const paginacao = fakeSupabase
@@ -365,7 +368,7 @@ describe('página Comunicados', () => {
     expect(paginacao?.filters).toContainEqual(['range', 50, 99]);
     expect(screen.getAllByText('Item 49')).toHaveLength(1);
     // A segunda página veio com 2 itens: não há mais o que carregar
-    expect(screen.queryByRole('button', { name: 'Carregar mais' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Carregar mais')).not.toBeInTheDocument();
   });
 
   it('acompanha o realtime: novo, apagado e editado', async () => {
