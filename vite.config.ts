@@ -18,6 +18,10 @@ export default defineConfig({
     // Os testes de página renderizam telas inteiras no jsdom; com a máquina (ou o CI) ocupada, o limite
     // padrão de 5 s estoura em testes que passam em 2 s numa máquina livre.
     testTimeout: 15000,
+    // Fuso fixo: as telas de agenda e de dashboard misturam datas do banco (`AAAA-MM-DD`) com o
+    // relógio local, e o resultado de alguns cálculos muda com o fuso. O CI roda em UTC; assim a
+    // máquina de quem desenvolve (UTC-4) dá o mesmo resultado que ele.
+    env: { TZ: 'UTC' },
     exclude: ['node_modules', 'dist', '_local/**'],
   },
   plugins: [

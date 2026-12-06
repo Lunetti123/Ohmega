@@ -24,25 +24,9 @@
       "count": 4
     }
   },
-  "src/pages/Agenda.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 24
-    },
-    "prefer-const": {
-      "count": 1
-    }
-  },
   "src/pages/Auditoria.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 4
-    }
-  },
-  "src/pages/Dashboard.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 16
-    },
-    "prefer-const": {
-      "count": 1
     }
   },
   "src/pages/Horas.tsx": {
