@@ -8,6 +8,17 @@ import { supabase } from '../lib/supabase';
 import { useProfile } from '../features/auth/useAuth';
 import { logAudit } from '../lib/audit';
 import { isApproved } from '../lib/permissions';
+import {
+  isGuestProfile,
+  isPublicEvaluationMode,
+  REGIMENTO_INTERNO_PDF_URL,
+} from '../lib/publicMode';
+import {
+  getPublicShowcaseBundle,
+  getShowcaseProjectById,
+  isShowcaseProjectId,
+  type ShowcaseProjectDetail,
+} from '../lib/publicShowcase';
 import { useShell } from '../components/shellState';
 import ToastContainer, { useToast } from '../components/Toast';
 import ConfirmModal from '../components/ConfirmModal';
@@ -60,6 +71,8 @@ export default function Projetos() {
 
   const profile = useProfile();
   const { toggleSidebar } = useShell();
+  const isPublicGuest = isPublicEvaluationMode() && isGuestProfile(profile);
+  const [selectedShowcase, setSelectedShowcase] = useState<ShowcaseProjectDetail | null>(null);
   const [loading, setLoading]             = useState(true);
   const [projects, setProjects]           = useState<any[]>([]);
   const [allUsers, setAllUsers]           = useState<any[]>([]);
@@ -89,6 +102,16 @@ export default function Projetos() {
       supabase.from('users').select('id,name,role').neq('role', 'public'),
     ]);
 
+    if (isPublicGuest && (!projRes.data || projRes.data.length === 0)) {
+      const showcase = getPublicShowcaseBundle();
+      setProjects(showcase.projects);
+      setTaskCounts(showcase.taskCounts);
+      setMemberCounts(showcase.memberCounts);
+      setAllUsers([]);
+      setLoading(false);
+      return;
+    }
+
     if (projRes.data)   setProjects(projRes.data);
     if (usersRes.data)  setAllUsers(usersRes.data);
 
@@ -107,11 +130,22 @@ export default function Projetos() {
       setMemberCounts(mc);
     }
     setLoading(false);
-  }, []);
+  }, [isPublicGuest]);
 
   useEffect(() => { fetchAll(); }, [fetchAll]);
 
-  const canManage = isApproved(profile?.role);
+  const canManage = isApproved(profile?.role) && !isPublicGuest;
+
+  const openProject = (projId: string) => {
+    if (isShowcaseProjectId(projId)) {
+      const detail = getShowcaseProjectById(projId);
+      if (detail) {
+        setSelectedShowcase(detail);
+        return;
+      }
+    }
+    nav(`/projetos/${projId}`);
+  };
 
   const exportPDF = () => {
     const getStatusLabel = (s: string) => STATUSES.find(x => x.key === s)?.label ?? s;
@@ -404,6 +438,38 @@ export default function Projetos() {
       <main className="flex-1 min-h-screen overflow-y-auto bg-[#121212]">
         <div className="max-w-6xl mx-auto p-4 md:p-8">
 
+          {isPublicGuest && (
+            <div className="mb-6 flex flex-col gap-3 rounded-card border border-ohmega-green/30 bg-ohmega-green/10 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-ohmega-green">
+                  Modo de Consulta Pública
+                </p>
+                <p className="mt-0.5 text-sm text-soft">
+                  Dados institucionais abertos para avaliação. Nenhuma credencial é necessária para consultar os projetos.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => nav('/agendamento')}
+                  className="btn-primary text-xs"
+                >
+                  <Clock className="h-4 w-4" aria-hidden="true" />
+                  Agendar Laboratório
+                </button>
+                <a
+                  href={REGIMENTO_INTERNO_PDF_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-secondary text-xs"
+                >
+                  <FileText className="h-4 w-4" aria-hidden="true" />
+                  Regimento Interno (PDF)
+                </a>
+              </div>
+            </div>
+          )}
+
           {/* Header */}
           <div className="flex justify-between items-start mb-6 md:mb-8 animate-fade-in-up flex-wrap gap-4">
             <div className="flex items-start gap-3">
@@ -532,7 +598,7 @@ export default function Projetos() {
                 <div key={proj.id}
                   className="bg-[#161616] border border-gray-800 rounded-2xl overflow-hidden hover:border-gray-600 transition-all animate-fade-in-up group cursor-pointer"
                   style={{ animationDelay: `${Math.min(idx, 10) * 0.04}s`, borderLeftColor: color, borderLeftWidth: '4px' }}
-                  onClick={() => nav(`/projetos/${proj.id}`)}>
+                  onClick={() => openProject(proj.id)}>
                   <div className="p-4 flex items-center gap-4">
                     <div className="w-10 h-10 rounded-xl flex items-center justify-center text-xl flex-shrink-0"
                       style={{ backgroundColor: ty.color + '20' }}>
@@ -681,7 +747,7 @@ export default function Projetos() {
 
                     {/* Rodapé de ações */}
                     <div className="flex gap-2 pt-3 border-t border-gray-800 mt-auto">
-                      <button onClick={() => nav(`/projetos/${proj.id}`)}
+                      <button onClick={() => openProject(proj.id)}
                         className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl font-bold text-xs transition-all active:scale-95 hover:brightness-110"
                         style={{ backgroundColor: color + '20', color, border: `1px solid ${color}40` }}>
                         <ChevronRight className="w-3.5 h-3.5" />Abrir
@@ -801,6 +867,98 @@ export default function Projetos() {
       )}
 
       <ToastContainer toasts={toasts} removeToast={removeToast} />
+      {selectedShowcase && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          onClick={() => setSelectedShowcase(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="showcase-modal-title"
+            className="w-full max-w-xl rounded-card border border-night-line bg-night-2 p-6 text-soft shadow-2xl"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4 border-b border-night-line pb-4">
+              <div>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-ohmega-green">
+                  Ficha Institucional do Projeto
+                </span>
+                <h2 id="showcase-modal-title" className="mt-1 text-xl font-extrabold text-soft">
+                  {selectedShowcase.title}
+                </h2>
+              </div>
+              <button
+                type="button"
+                aria-label="Fechar ficha"
+                onClick={() => setSelectedShowcase(null)}
+                className="rounded-control p-1.5 text-night-mute transition hover:bg-night hover:text-soft"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-4 text-sm leading-relaxed text-night-mute">
+              <p>{selectedShowcase.technical_summary}</p>
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div className="rounded-control border border-night-line bg-night p-3">
+                  <p className="text-base font-extrabold text-soft">
+                    {selectedShowcase.completed_hours}/{selectedShowcase.estimated_hours ?? 0}h
+                  </p>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-night-dim">
+                    Horas agregadas
+                  </p>
+                </div>
+                <div className="rounded-control border border-night-line bg-night p-3">
+                  <p className="text-base font-extrabold text-soft">
+                    {selectedShowcase.task_counts.done}/{selectedShowcase.task_counts.total}
+                  </p>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-night-dim">
+                    Entregas
+                  </p>
+                </div>
+                <div className="rounded-control border border-night-line bg-night p-3">
+                  <p className="text-base font-extrabold text-soft">{selectedShowcase.member_count}</p>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-night-dim">
+                    Integrantes
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-soft">
+                  Principais entregas e frentes técnicas
+                </h3>
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-night-mute">
+                  {selectedShowcase.deliverables.map(item => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            <div className="mt-6 flex flex-wrap justify-end gap-2 border-t border-night-line pt-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedShowcase(null);
+                  nav('/agendamento');
+                }}
+                className="btn-primary text-xs"
+              >
+                Agendar Laboratório
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedShowcase(null)}
+                className="btn-secondary text-xs"
+              >
+                Fechar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <ConfirmModal
         open={!!confirmDel}
         title="Apagar Registro"

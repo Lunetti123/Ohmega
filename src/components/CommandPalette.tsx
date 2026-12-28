@@ -3,7 +3,7 @@ import { Command } from 'cmdk';
 import { useNavigate } from 'react-router-dom';
 import {
   Activity, Megaphone, CalendarDays, Archive, FolderKanban,
-  BarChart3, Users, Sparkles, Settings, Wrench, FileText,
+  BarChart3, Users, Sparkles, Settings, Wrench, FileText, CalendarClock,
 } from 'lucide-react';
 import { useCommandPaletteStore } from '../stores/useCommandPaletteStore';
 
@@ -17,8 +17,9 @@ const PAGES = [
   { label: 'Gerir Equipe',         path: '/membros',      icon: <Users className="w-4 h-4" /> },
   { label: 'Atualizações',         path: '/atualizacoes', icon: <Sparkles className="w-4 h-4" /> },
   { label: 'Configurações',        path: '/profile',      icon: <Settings className="w-4 h-4" /> },
+  { label: 'Agendar Laboratório',  path: '/agendamento',  icon: <CalendarClock className="w-4 h-4" /> },
   { label: 'Infraestrutura Pública', path: '/infraestrutura', icon: <Wrench className="w-4 h-4" /> },
-  { label: 'Regras de Uso',        path: '/regras',       icon: <FileText className="w-4 h-4" /> },
+  { label: 'Regras e Regimento',   path: '/regras',       icon: <FileText className="w-4 h-4" /> },
 ];
 
 export default function CommandPalette() {

@@ -56,6 +56,10 @@ import Sidebar, { type ActivePage } from '../components/Sidebar';
 import { AuthContext, type AuthContextValue } from '../features/auth/authContext';
 import { LATEST_CHANGELOG_ID } from '../data/changelog';
 import type { Role } from '../lib/permissions';
+import {
+  GUEST_EVALUATION_PROFILE,
+  setPublicEvaluationModeForTests,
+} from '../lib/publicMode';
 import { useCommandPaletteStore } from '../stores/useCommandPaletteStore';
 import { useNotificationStore } from '../stores/useNotificationStore';
 import type { Profile } from '../types';
@@ -124,6 +128,7 @@ async function flush() {
 describe('Sidebar', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    setPublicEvaluationModeForTests(false);
     mocks.state.unread = 2;
     mocks.state.onInsert = null;
     localStorage.clear();
@@ -134,6 +139,7 @@ describe('Sidebar', () => {
   });
 
   afterEach(() => {
+    setPublicEvaluationModeForTests(null);
     setWindowWidth(1024);
   });
 
@@ -290,6 +296,72 @@ describe('Sidebar', () => {
 
       expect(screen.queryByText('Agenda Oficial')).not.toBeInTheDocument();
       expect(screen.queryByText('Gerir Equipe')).not.toBeInTheDocument();
+    });
+
+    it('inclui os atalhos institucionais para Agendar Laboratório e Site e Regimento', () => {
+      render(tree('dashboard', { role: 'member' }));
+
+      fireEvent.click(screen.getByText('Agendar Laboratório'));
+      expect(screen.getByTestId('location').textContent).toBe('/agendamento');
+
+      fireEvent.click(screen.getByText('Site e Regimento'));
+      expect(screen.getByTestId('location').textContent).toBe('/regras');
+    });
+  });
+
+  describe('modo público de avaliação', () => {
+    beforeEach(() => {
+      setPublicEvaluationModeForTests(true);
+    });
+
+    it('não assina canal realtime nem consulta comunicados e exibe selo Acesso Público', async () => {
+      const auth: AuthContextValue = {
+        status: 'unauthenticated',
+        profile: null,
+        error: null,
+        reason: null,
+        refresh: vi.fn(async () => null),
+        signOut: vi.fn(async () => {}),
+      };
+      render(tree('dashboard', { auth }));
+      await flush();
+
+      expect(mocks.channel).not.toHaveBeenCalled();
+      expect(mocks.from).not.toHaveBeenCalled();
+      expect(screen.getByText('Acesso Público')).toBeInTheDocument();
+      expect(screen.queryByText('Sair')).not.toBeInTheDocument();
+      expect(screen.queryByText('Gestão de Horas')).not.toBeInTheDocument();
+      expect(screen.queryByText('Gerir Equipe')).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByText('Voltar ao Início'));
+      expect(screen.getByTestId('location').textContent).toBe('/');
+    });
+
+    it('também evita consultas com perfil convidado explícito', async () => {
+      const auth: AuthContextValue = {
+        status: 'authenticated',
+        profile: GUEST_EVALUATION_PROFILE,
+        error: null,
+        reason: null,
+        refresh: vi.fn(async () => GUEST_EVALUATION_PROFILE),
+        signOut: vi.fn(async () => {}),
+      };
+      render(tree('dashboard', { auth }));
+      await flush();
+
+      expect(mocks.channel).not.toHaveBeenCalled();
+      expect(mocks.from).not.toHaveBeenCalled();
+      expect(screen.getByText('Acesso Público')).toBeInTheDocument();
+    });
+
+    it('mantém o perfil real e botão Sair para membro autenticado durante o modo público', async () => {
+      const signOut = vi.fn(async () => {});
+      render(tree('dashboard', { role: 'admin', signOut }));
+      await flush();
+
+      expect(screen.getByText('Sair')).toBeInTheDocument();
+      expect(screen.getByText('Gerir Equipe')).toBeInTheDocument();
+      expect(screen.queryByText('Acesso Público')).not.toBeInTheDocument();
     });
   });
 });

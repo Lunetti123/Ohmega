@@ -1,17 +1,46 @@
 /**
  * Regulamento público formalizado de acesso, agendamento e utilização da infraestrutura
- * física, de bancada e de almoxarifado da equipe Ohmega (FAET/DENE — UFMT).
+ * física, de bancada e de almoxarifado da equipe Ohmega (FAET/DENE — UFMT), integrado às
+ * Diretrizes de Gerenciamento e Código de Conduta oficiais (Cuiabá, 12/09/2022).
  */
 
 export const REGRAS_META = {
-  codigo: 'Norma Interna Ohmega-UFMT nº 01/2026',
+  codigo: 'Norma Interna Ohmega-UFMT nº 01/2026 · Integrada ao Regimento Interno',
   titulo: 'Regras de Acesso, Agendamento e Utilização',
   resumo:
-    'Normas formalizadas que disciplinam o credenciamento, a reserva de horários, o uso seguro de bancadas e instrumentos e o controle do almoxarifado técnico da equipe Ohmega na UFMT.',
+    'Normas institucionais que disciplinam o agendamento do laboratório, a segurança em bancada, o controle de almoxarifado e o Código de Conduta do Regimento Interno da equipe Ohmega na UFMT.',
   unidade:
     'Faculdade de Arquitetura, Engenharia e Tecnologia · Departamento de Engenharia Elétrica (FAET/DENE — UFMT)',
   vigencia: 'Em vigor · Publicação eletrônica pública permanente',
   orientacao: 'Profa. Camila Fantin',
+} as const;
+
+export const REGIMENTO_OFICIAL = {
+  selo: 'Documento Oficial · PDF Integral',
+  origem: 'UFMT · FAET / Departamento de Engenharia Elétrica · Cuiabá, 12/09/2022',
+  titulo: 'Regimento Interno — Diretrizes de Gerenciamento da Ohmega',
+  subtitulo:
+    'Diretrizes de Gerenciamento, Estrutura Organizacional e Código de Conduta — FAET/DENE UFMT',
+  descricao:
+    'Documento normativo oficial da equipe que estabelece a divisão nas Macroáreas de Gestão e Negócios e de Projetos (Baterias e Eletrônica e Motores e Controle), as atribuições da Presidência, Diretoria, Heads, Analistas, Conselheiros e Especialistas, a rotina ágil com Scrum, o Termo de Responsabilidade em regime voluntário (Lei nº 9.608/1998) e o Dress Code obrigatório.',
+  destaques: [
+    {
+      rotulo: 'Macroáreas e Scrum',
+      detalhe: 'Gestão e Negócios; Projetos (Baterias e Eletrônica · Motores e Controle) sob rotina Scrum.',
+    },
+    {
+      rotulo: 'Regime Voluntário',
+      detalhe: 'Lei nº 9.608/1998, dedicação mínima de 10h semanais (3h para Conselho) e aviso prévio de 15 dias.',
+    },
+    {
+      rotulo: 'Patrimônio e Chaves',
+      detalhe: 'Zelo estrito por escritório, oficina, salas da UFMT, bancadas, armários, chaves e acervo físico.',
+    },
+    {
+      rotulo: 'Dress Code Oficial',
+      detalhe: 'Calçado fechado obrigatório e proibição expressa de chinelos em qualquer ambiente de trabalho.',
+    },
+  ],
 } as const;
 
 export interface DiretrizResumo {
@@ -23,22 +52,22 @@ export const DIRETRIZES_RESUMO: DiretrizResumo[] = [
   {
     rotulo: 'Acesso identificado',
     texto:
-      'Uso restrito a integrantes com conta aprovada ou a solicitantes acadêmicos e parceiros com autorização prévia e acompanhamento.',
+      'Uso destinado a integrantes vinculados ao Regimento Interno e a solicitantes acadêmicos ou parceiros com reserva aprovada e acompanhamento.',
   },
   {
     rotulo: 'Agendamento obrigatório',
     texto:
-      'Toda utilização programada de bancada, instrumento ou visita deve ser registrada previamente na Agenda Oficial ou confirmada por e-mail.',
+      'Toda utilização de bancada, instrumento ou visita técnica deve ser registrada previamente no Sistema de Agendamento (/agendamento) ou por e-mail.',
   },
   {
-    rotulo: 'Segurança em bancada',
+    rotulo: 'Conduta e Dress Code',
     texto:
-      'Inspeção prévia antes de energizar circuitos, respeito aos limites elétricos nominais e desligamento completo ao encerrar o turno.',
+      'Obrigatório calçado fechado em oficina e bancadas (vedado o uso de chinelos), zelo por chaves e armários e desligamento seguro ao final do turno.',
   },
   {
     rotulo: 'Rastreabilidade do acervo',
     texto:
-      'Retirada, empréstimo e devolução de ferramentas, componentes e instrumentos exigem registro no Almoxarifado Digital.',
+      'Retirada, empréstimo e devolução de ferramentas, componentes e instrumentos exigem conferência funcional e registro no Almoxarifado Digital.',
   },
 ];
 
@@ -64,12 +93,12 @@ export const CAPITULOS_REGRAS: CapituloRegra[] = [
       {
         numero: 'Art. 1º',
         texto:
-          'Este documento estabelece as regras oficiais de acesso, agendamento, utilização, segurança e conservação da infraestrutura sob responsabilidade da equipe Ohmega, vinculada ao curso de Engenharia Elétrica da Universidade Federal de Mato Grosso (FAET/DENE — UFMT).',
+          'Este documento consolida as regras públicas de acesso, agendamento, utilização, segurança, conduta e conservação da infraestrutura sob responsabilidade da equipe Ohmega, em consonância com o Regimento Interno (Diretrizes de Gerenciamento — FAET/DENE UFMT).',
       },
       {
         numero: 'Art. 2º',
         texto:
-          'As normas aplicam-se à sala da equipe, às bancadas de prototipagem e ensaios, aos instrumentos de medição, às ferramentas, aos componentes do almoxarifado e aos ambientes digitais de gestão vinculados ao projeto.',
+          'As normas aplicam-se ao escritório e à oficina da equipe, às salas cedidas na UFMT, às bancadas de prototipagem e ensaios, aos armários, chaves, instrumentos de medição, ferramentas, insumos do almoxarifado e plataformas digitais do projeto.',
       },
       {
         numero: 'Art. 3º',
@@ -81,33 +110,33 @@ export const CAPITULOS_REGRAS: CapituloRegra[] = [
   {
     id: 'acesso',
     numero: '02',
-    titulo: 'Regras de Acesso e Credenciamento',
+    titulo: 'Regras de Acesso, Vínculo e Credenciamento',
     artigos: [
       {
         numero: 'Art. 4º',
         texto:
-          'Estão habilitados a acessar e utilizar a infraestrutura, observadas as condições desta norma:',
+          'Estão habilitados a acessar e utilizar a infraestrutura, observadas as condições desta norma e do Regimento Interno:',
         incisos: [
-          'I — integrantes ativos da equipe Ohmega com cadastro aprovado na plataforma institucional;',
+          'I — integrantes ativos do Quadro Principal (Presidência, Diretoria, Heads, Analistas e Trainees), Conselheiros e Especialistas/Estagiários regularmente vinculados em regime voluntário (Lei nº 9.608/1998);',
           'II — docente orientadora, docentes colaboradores e servidores técnicos vinculados ao Departamento de Engenharia Elétrica da UFMT;',
-          'III — discentes, pesquisadores e grupos acadêmicos da UFMT com solicitação previamente aprovada para atividade técnica, pesquisa ou extensão;',
+          'III — discentes, pesquisadores e grupos acadêmicos da UFMT com agendamento previamente aprovado para atividade técnica, pesquisa ou extensão;',
           'IV — estudantes de escolas públicas, visitantes e representantes de instituições parceiras em visitas técnicas, cursos ou oficinas agendadas.',
         ],
       },
       {
         numero: 'Art. 5º',
         texto:
-          'As credenciais de acesso à plataforma digital são pessoais e intransferíveis. O cadastro novo permanece com perfil pendente até validação expressa pela equipe de gestão ou orientação docente.',
+          'O acesso às plataformas digitais, e-mail institucional, ambientes físicos e informações técnicas deve observar estrita responsabilidade e confidencialidade, sendo vedada a cessão a entidades externas sem autorização por escrito da Diretoria.',
       },
       {
         numero: 'Art. 6º',
         texto:
-          'Usuários externos à equipe e integrantes em fase inicial de treinamento somente podem operar bancadas energizadas, ferramentas de corte ou solda e instrumentos de medição sob acompanhamento presencial de integrante habilitado.',
+          'Usuários externos à equipe e integrantes em fase inicial do Programa Trainee somente podem operar bancadas energizadas, ferramentas de corte ou solda e instrumentos de medição sob acompanhamento presencial de integrante habilitado.',
       },
       {
         numero: 'Art. 7º',
         texto:
-          'Não é permitida a permanência de pessoas não autorizadas nas áreas de bancada nem a cessão de chaves, senhas ou acesso físico sem ciência da gestão da equipe.',
+          'Cabe a todos os usuários zelar pelas chaves da oficina, das bancadas e dos armários, bem como pelas salas emprestadas (salas de reunião, auditórios e salas de aula da UFMT), sendo proibida a permanência de pessoas não autorizadas nas áreas técnicas.',
       },
     ],
   },
@@ -121,8 +150,9 @@ export const CAPITULOS_REGRAS: CapituloRegra[] = [
         texto:
           'O uso programado de bancadas, instrumentos compartilhados, reuniões técnicas, oficinas e visitas exige agendamento prévio pelos canais oficiais:',
         incisos: [
-          'I — para integrantes credenciados: registro direto no módulo Agenda Oficial da plataforma web;',
-          'II — para comunidade acadêmica externa à equipe e instituições parceiras: solicitação enviada ao e-mail ohmega.ufmt@gmail.com.',
+          'I — Sistema Público de Agendamento disponível diretamente no portal institucional (/agendamento), aberto para integrantes, comunidade acadêmica da UFMT e solicitantes externos;',
+          'II — Agenda Oficial da plataforma web para cronogramas das Macroáreas de Gestão e Negócios e de Projetos (Baterias e Eletrônica e Motores e Controle);',
+          'III — e-mail institucional ohmega.ufmt@gmail.com para ofícios, parcerias interinstitucionais e ações de extensão em grupo.',
         ],
       },
       {
@@ -135,10 +165,10 @@ export const CAPITULOS_REGRAS: CapituloRegra[] = [
         texto:
           'Em caso de coincidência de horários, a alocação da infraestrutura segue a seguinte ordem de prioridade:',
         incisos: [
-          'I — atividades oficiais de projetos ativos da equipe com entregas ou ensaios programados em cronograma;',
+          'I — entregas e ensaios programados nos sprints Scrum das áreas de Baterias e Eletrônica e de Motores e Controle;',
           'II — cursos, minicursos, oficinas e ações de extensão universitária com calendário divulgado;',
           'III — pesquisas acadêmicas, trabalhos de conclusão de curso e práticas vinculadas à Engenharia Elétrica da UFMT;',
-          'IV — demais solicitações compatíveis, atendidas por ordem cronológica de recebimento.',
+          'IV — demais solicitações compatíveis, atendidas por ordem cronológica de registro.',
         ],
       },
       {
@@ -151,7 +181,7 @@ export const CAPITULOS_REGRAS: CapituloRegra[] = [
   {
     id: 'utilizacao',
     numero: '04',
-    titulo: 'Regras de Utilização de Bancadas e Equipamentos',
+    titulo: 'Regras de Utilização de Bancadas, Oficina e Escritório',
     artigos: [
       {
         numero: 'Art. 12',
@@ -161,18 +191,18 @@ export const CAPITULOS_REGRAS: CapituloRegra[] = [
       {
         numero: 'Art. 13',
         texto:
-          'Durante a utilização dos postos de trabalho técnicos e das bancadas de eletrônica, é obrigatório:',
+          'Durante a utilização do escritório, da oficina, dos armários e das bancadas de eletrônica, é obrigatório:',
         incisos: [
           'I — manter líquidos, alimentos e recipientes abertos fora das bancadas de instrumentação, soldagem e montagem eletrônica;',
           'II — operar instrumentos, módulos de potência, baterias e motores estritamente dentro de suas especificações nominais;',
-          'III — não alterar conexões ou desmontar bancadas experimentais em andamento sem alinhamento com os responsáveis pelo projeto;',
-          'IV — utilizar os espaços de café e convivência da sala de forma separada das superfícies de ensaio elétrico.',
+          'III — não alterar conexões ou desmontar bancadas experimentais em andamento sem alinhamento com o Head ou Analistas responsáveis;',
+          'IV — preservar a organização dos espaços físicos e virtuais da equipe, mantendo armários fechados e ferramentas identificadas.',
         ],
       },
       {
         numero: 'Art. 14',
         texto:
-          'Ao encerrar a atividade, todas as fontes de alimentação, ferros de solda e circuitos em teste devem ser desligados e desconectados, restituindo ferramentas e componentes aos seus locais de origem e deixando a bancada limpa.',
+          'Ao encerrar a atividade, todas as fontes de alimentação, ferros de solda e circuitos em teste devem ser desligados e desconectados, restituindo ferramentas, componentes e chaves aos seus locais de origem e deixando a bancada limpa.',
       },
     ],
   },
@@ -184,12 +214,12 @@ export const CAPITULOS_REGRAS: CapituloRegra[] = [
       {
         numero: 'Art. 15',
         texto:
-          'Todo equipamento, ferramenta, microcontrolador, módulo eletrônico ou insumo pertencente ao acervo deve estar catalogado no módulo Almoxarifado da plataforma, com indicação atualizada de quantidade, localização e estado de conservação.',
+          'Todo equipamento, ferramenta, microcontrolador, módulo eletrônico ou insumo pertencente ao patrimônio físico da equipe deve estar catalogado no módulo Almoxarifado da plataforma, com indicação atualizada de quantidade, localização e estado de conservação.',
       },
       {
         numero: 'Art. 16',
         texto:
-          'A retirada de itens para uso em projeto ou empréstimo temporário exige registro vinculando o item ao integrante responsável. A saída de equipamentos ou protótipos das dependências da UFMT depende de autorização expressa da gestão e da orientação docente, restrita a eventos oficiais, mostras, testes externos ou atividades de extensão.',
+          'A retirada de itens para uso em projeto ou empréstimo temporário exige registro vinculando o material ao responsável. A saída de equipamentos ou protótipos das dependências da UFMT depende de autorização expressa da Diretoria e da orientação docente, restrita a eventos oficiais, mostras, testes externos ou atividades de extensão.',
       },
       {
         numero: 'Art. 17',
@@ -201,12 +231,18 @@ export const CAPITULOS_REGRAS: CapituloRegra[] = [
   {
     id: 'seguranca',
     numero: '06',
-    titulo: 'Segurança Elétrica e Boas Práticas Operacionais',
+    titulo: 'Segurança Elétrica, Dress Code e Conduta em Oficina',
     artigos: [
       {
         numero: 'Art. 18',
         texto:
-          'Em atividades práticas de montagem, soldagem ou ensaio eletromecânico, exige-se o uso de calçado fechado, atenção ao recolhimento de cabelos longos e remoção de adornos metálicos condutores próximos a barramentos, baterias ou partes móveis.',
+          'Nos termos do Código de Conduta do Regimento Interno, o ingresso e a permanência nos ambientes de trabalho, oficina e bancadas exigem cumprimento estrito do Dress Code e das normas de proteção individual:',
+        incisos: [
+          'I — é obrigatório o uso de calçado fechado e expressamente proibido o uso de chinelos em qualquer ambiente de trabalho, oficina ou laboratório da equipe;',
+          'II — no ambiente de trabalho técnico são vedadas camisetas de festas ou eventos que incentivem o consumo de álcool, bem como camisetas de times não relacionados ao automobilismo;',
+          'III — em representações internas na UFMT aplica-se o Dress Code Casual (polo Ohmega da temporada vigente, calça jeans e calçado fechado) e, em eventos externos, o Dress Code Formal (polo da temporada, calça jeans escura sem rasgos e tênis ou sapato), sendo vedado usar o uniforme em festas, bares ou manifestações;',
+          'IV — em atividades de soldagem ou ensaio eletromecânico exige-se recolhimento de cabelos longos e remoção de adornos metálicos condutores próximos a barramentos, baterias ou partes móveis.',
+        ],
       },
       {
         numero: 'Art. 19',
@@ -223,32 +259,32 @@ export const CAPITULOS_REGRAS: CapituloRegra[] = [
   {
     id: 'responsabilidades',
     numero: '07',
-    titulo: 'Responsabilidades, Ocorrências e Disposições Finais',
+    titulo: 'Responsabilidades, Compromissos Regimentais e Disposições Finais',
     artigos: [
       {
         numero: 'Art. 21',
         texto:
-          'Quem utiliza a infraestrutura responde pelo zelo do patrimônio público e dos materiais da equipe durante o período agendado, devendo comunicar de imediato à gestão qualquer incidente, falha operacional, dano ou extravio.',
+          'Quem utiliza a infraestrutura responde pelo zelo do patrimônio público e dos materiais da equipe. Aos membros regulares e especialistas aplica-se a dedicação mínima de 10 horas semanais (3 horas semanais para Conselheiros) em regime voluntário (Lei nº 9.608/1998) e a comunicação de desligamento voluntário com antecedência mínima de 15 dias corridos.',
       },
       {
         numero: 'Art. 22',
         texto:
-          'O descumprimento destas regras sujeita a pessoa envolvida, conforme a gravidade e assegurado o esclarecimento dos fatos, às seguintes medidas administrativas:',
+          'O descumprimento destas regras ou o desrespeito acentuado ao Código de Conduta sujeita a pessoa envolvida, conforme avaliação individual da Diretoria e de Gestão de Pessoas:',
         incisos: [
           'I — orientação técnica corretiva e registro interno de ocorrência;',
           'II — suspensão temporária de permissões de agendamento ou empréstimo de itens do almoxarifado;',
-          'III — revogação de credencial interna e encaminhamento à orientação docente e às instâncias competentes da UFMT, nos termos das normas institucionais vigentes.',
+          'III — desligamento por justa causa do quadro da equipe e encaminhamento à orientação docente e às instâncias competentes da UFMT, quando aplicável.',
         ],
       },
       {
         numero: 'Art. 23',
         texto:
-          'Os casos omissos e as solicitações excepcionais serão avaliados pela gestão da equipe Ohmega em conjunto com a docente orientadora junto ao Departamento de Engenharia Elétrica da UFMT.',
+          'Nos casos omissos ou de interpretação divergente, compete à Diretoria da Ohmega deliberar em conjunto com a orientação docente junto ao Departamento de Engenharia Elétrica da UFMT, conforme previsto nas Diretrizes de Gerenciamento.',
       },
       {
         numero: 'Art. 24',
         texto:
-          'Estas regras permanecem publicadas de forma pública e contínua no endereço eletrônico oficial da equipe para consulta aberta de integrantes, comunidade universitária, órgãos de fomento e parceiros externos.',
+          'Estas regras e a íntegra em PDF do Regimento Interno permanecem publicadas de forma pública e contínua no portal oficial da equipe para consulta aberta de integrantes, comunidade universitária, comissões avaliadoras e parceiros externos.',
       },
     ],
   },

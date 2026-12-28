@@ -4,6 +4,7 @@ import { useAuth } from '../features/auth/useAuth';
 import type { UnauthenticatedReason } from '../features/auth/authContext';
 import { signOutClean, translateAuthError } from '../lib/auth';
 import { canAccess, type AccessOptions } from '../lib/permissions';
+import { GUEST_EVALUATION_PROFILE, isPublicEvaluationMode } from '../lib/publicMode';
 import AuthErrorScreen from './AuthErrorScreen';
 import PageLoader from './PageLoader';
 
@@ -68,6 +69,16 @@ function ForbiddenRedirect({ options }: { options: AccessOptions }) {
 export default function RequireAuth({ blockPublic, allowedRoles }: AccessOptions) {
   const { status, profile, error, reason, refresh } = useAuth();
   const navigate = useNavigate();
+
+  if (
+    isPublicEvaluationMode() &&
+    (status === 'unauthenticated' || status === 'network_error' || status === 'profile_missing')
+  ) {
+    if (canAccess(GUEST_EVALUATION_PROFILE.role, { blockPublic, allowedRoles })) {
+      return <Outlet />;
+    }
+    return <Navigate to="/dashboard" replace />;
+  }
 
   switch (status) {
     case 'loading':

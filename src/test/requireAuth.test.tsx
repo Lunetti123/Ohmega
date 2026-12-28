@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, renderHook, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { useMemo, useState, type ReactNode } from 'react';
 
@@ -14,7 +14,12 @@ vi.mock('../lib/supabase', () => ({
 
 import RequireAuth from '../components/RequireAuth';
 import { AuthContext, type AuthContextValue } from '../features/auth/authContext';
+import { useProfile } from '../features/auth/useAuth';
 import { STAFF_ROLES, type AccessOptions } from '../lib/permissions';
+import {
+  GUEST_EVALUATION_PROFILE,
+  setPublicEvaluationModeForTests,
+} from '../lib/publicMode';
 import { useProfileStore } from '../stores/useProfileStore';
 import type { Profile } from '../types';
 
@@ -80,9 +85,14 @@ function renderGuard(value: AuthContextValue, options: AccessOptions = {}) {
 describe('RequireAuth', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    setPublicEvaluationModeForTests(false);
     mocks.signOut.mockReset();
     mocks.signOut.mockResolvedValue({ error: null });
     useProfileStore.getState().clearProfile();
+  });
+
+  afterEach(() => {
+    setPublicEvaluationModeForTests(null);
   });
 
   describe('carregando e sem sessão', () => {
@@ -252,6 +262,66 @@ describe('RequireAuth', () => {
 
       expect(await screen.findByText('conteúdo protegido')).toBeInTheDocument();
       expect(screen.queryByText('página do dashboard')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('modo público de avaliação', () => {
+    beforeEach(() => {
+      setPublicEvaluationModeForTests(true);
+    });
+
+    it('visitante sem sessão acessa rota protegida direto sem ir para /login', () => {
+      renderGuard(authValue({ status: 'unauthenticated', profile: null }), { blockPublic: true });
+
+      expect(screen.getByText('conteúdo protegido')).toBeInTheDocument();
+      expect(screen.queryByTestId('login')).not.toBeInTheDocument();
+    });
+
+    it('visitante sem sessão com falha de rede ou perfil ausente ainda acessa rota pública do painel', () => {
+      const view = renderGuard(
+        authValue({ status: 'network_error', profile: null, error: 'Failed to fetch' }),
+        { blockPublic: true },
+      );
+      expect(screen.getByText('conteúdo protegido')).toBeInTheDocument();
+      view.unmount();
+
+      renderGuard(authValue({ status: 'profile_missing', profile: null }), { blockPublic: true });
+      expect(screen.getByText('conteúdo protegido')).toBeInTheDocument();
+      expect(mocks.signOut).not.toHaveBeenCalled();
+    });
+
+    it('rotas restritas à gestão (STAFF_ROLES) redirecionam visitante público para /dashboard', () => {
+      renderGuard(authValue({ status: 'unauthenticated', profile: null }), {
+        allowedRoles: STAFF_ROLES,
+      });
+
+      expect(screen.getByText('página do dashboard')).toBeInTheDocument();
+      expect(screen.queryByText('conteúdo protegido')).not.toBeInTheDocument();
+    });
+
+    it('useProfile retorna GUEST_EVALUATION_PROFILE em modo público sem sessão', () => {
+      const value = authValue({ status: 'unauthenticated', profile: null });
+      const { result } = renderHook(() => useProfile(), {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+        ),
+      });
+
+      expect(result.current).toEqual(GUEST_EVALUATION_PROFILE);
+    });
+
+    it('useProfile lança erro fora do modo público quando não há perfil', () => {
+      setPublicEvaluationModeForTests(false);
+      const value = authValue({ status: 'unauthenticated', profile: null });
+      const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      expect(() =>
+        renderHook(() => useProfile(), {
+          wrapper: ({ children }: { children: ReactNode }) => (
+            <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+          ),
+        }),
+      ).toThrow(/RequireAuth/);
+      spy.mockRestore();
     });
   });
 });

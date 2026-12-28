@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
@@ -55,6 +55,7 @@ vi.mock('../lib/supabase', () => ({
 }));
 
 import Login from '../pages/Login';
+import { setPublicEvaluationModeForTests } from '../lib/publicMode';
 
 function renderLogin(initialEntry = '/login') {
   return render(
@@ -67,7 +68,12 @@ function renderLogin(initialEntry = '/login') {
 describe('Login page', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    setPublicEvaluationModeForTests(false);
     mockCheckConnectivity.mockResolvedValue({ ok: true });
+  });
+
+  afterEach(() => {
+    setPublicEvaluationModeForTests(null);
   });
 
   it('shows server unreachable alert when Supabase health check fails', async () => {
@@ -271,5 +277,50 @@ describe('Login page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
 
     expect(await screen.findByText(/pausado por inatividade/i)).toBeInTheDocument();
+  });
+
+  describe('modo público de avaliação', () => {
+    beforeEach(() => {
+      setPublicEvaluationModeForTests(true);
+    });
+
+    it('exibe acesso aberto sem bloquear com login e senha e sem emojis', () => {
+      const { container } = renderLogin();
+
+      expect(screen.getByRole('heading', { name: 'Acesso Público Liberado' })).toBeInTheDocument();
+      expect(screen.queryByLabelText('Senha')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Agendar Laboratório' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Abrir Painel de Projetos' })).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Consultar Regimento e Regras' }),
+      ).toBeInTheDocument();
+      expect(container.textContent ?? '').not.toMatch(/\p{Extended_Pictographic}/u);
+    });
+
+    it('direciona corretamente os atalhos institucionais do cartão aberto', () => {
+      renderLogin();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Agendar Laboratório' }));
+      expect(mockNavigate).toHaveBeenCalledWith('/agendamento');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Abrir Painel de Projetos' }));
+      expect(mockNavigate).toHaveBeenCalledWith('/dashboard');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Consultar Regimento e Regras' }));
+      expect(mockNavigate).toHaveBeenCalledWith('/regras');
+    });
+
+    it('permite revelar o formulário administrativo da gestão sob demanda e voltar', async () => {
+      renderLogin();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Acesso administrativo da gestão' }));
+      await waitFor(() => expect(mockCheckConnectivity).toHaveBeenCalled());
+
+      expect(screen.getByLabelText('E-mail')).toBeInTheDocument();
+      expect(screen.getByLabelText('Senha')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Voltar ao acesso público' }));
+      expect(screen.getByRole('heading', { name: 'Acesso Público Liberado' })).toBeInTheDocument();
+    });
   });
 });

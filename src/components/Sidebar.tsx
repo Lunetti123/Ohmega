@@ -3,7 +3,7 @@ import { useEffect, useRef, memo } from 'react';
 import {
   Calendar as CalendarIcon, Users, LogOut, Activity,
   FolderKanban, Menu, BarChart3, Megaphone, Archive, Sparkles,
-  User as UserIcon, Clock
+  User as UserIcon, Clock, BookOpen, ArrowLeft
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../features/auth/useAuth';
@@ -11,11 +11,17 @@ import { useNotificationStore } from '../stores/useNotificationStore';
 import { useCommandPaletteStore } from '../stores/useCommandPaletteStore';
 import { changelog } from '../data/changelog';
 import { canManageHours, canManageMembers } from '../lib/permissions';
+import {
+  GUEST_EVALUATION_PROFILE,
+  isGuestProfile,
+  isPublicEvaluationMode,
+} from '../lib/publicMode';
 import Logo from './Logo';
 
 export type ActivePage =
   | 'dashboard' | 'comunicados' | 'agenda' | 'almoxarifado' | 'horas'
-  | 'pecas' | 'auditoria' | 'membros' | 'profile' | 'atualizacoes';
+  | 'pecas' | 'auditoria' | 'membros' | 'profile' | 'atualizacoes'
+  | 'agendamento' | 'regras';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -64,13 +70,18 @@ const NavItem = memo(function NavItem({
 
 export default function Sidebar({ isOpen, onToggle, active, comunicadosBadge }: SidebarProps) {
   const navigate = useNavigate();
-  const { profile, signOut } = useAuth();
+  const { status, profile, signOut } = useAuth();
   const openCommandPalette = useCommandPaletteStore(state => state.open);
   const {
     unreadComunicados, unseenUpdates,
     loadUnreadComunicados, refreshUpdatesBadge,
     markComunicadosRead, markUpdatesRead,
   } = useNotificationStore();
+
+  const isPublicVisitor =
+    isPublicEvaluationMode() && (status !== 'authenticated' || isGuestProfile(profile));
+  const effectiveProfile =
+    profile ?? (isPublicEvaluationMode() ? GUEST_EVALUATION_PROFILE : null);
 
   // Página ativa lida pelo canal de realtime, que não pode ser refeito a cada navegação.
   const activeRef = useRef(active);
@@ -80,7 +91,7 @@ export default function Sidebar({ isOpen, onToggle, active, comunicadosBadge }: 
 
   // Badge de comunicados: recalcula a cada página (na de comunicados, zera).
   useEffect(() => {
-    if (!profile?.id) return;
+    if (status !== 'authenticated' || !profile?.id || isGuestProfile(profile)) return;
 
     if (active === 'comunicados') {
       markComunicadosRead(profile.id);
@@ -88,12 +99,12 @@ export default function Sidebar({ isOpen, onToggle, active, comunicadosBadge }: 
       loadUnreadComunicados(profile.id, localStorage.getItem('comunicados_last_seen'));
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile?.id, active]);
+  }, [status, profile?.id, active]);
 
   // Realtime: uma assinatura por usuário, que dura enquanto a Sidebar existe. Refazê-la a cada
   // rota não funciona: o canal antigo ainda está saindo e o realtime-js o devolve no lugar do novo.
   useEffect(() => {
-    if (!profile?.id) return;
+    if (status !== 'authenticated' || !profile?.id || isGuestProfile(profile)) return;
     const userId = profile.id;
 
     const channel = supabase
@@ -107,7 +118,7 @@ export default function Sidebar({ isOpen, onToggle, active, comunicadosBadge }: 
 
     return () => { supabase.removeChannel(channel); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile?.id]);
+  }, [status, profile?.id]);
 
   // Badge de atualizações não vistas
   useEffect(() => {
@@ -131,9 +142,9 @@ export default function Sidebar({ isOpen, onToggle, active, comunicadosBadge }: 
     if (window.innerWidth < 768) onToggle();
   };
 
-  const badgeCount = comunicadosBadge ?? unreadComunicados;
-  const showHours = canManageHours(profile?.role);
-  const showMembers = canManageMembers(profile?.role);
+  const badgeCount = isPublicVisitor ? 0 : (comunicadosBadge ?? unreadComunicados);
+  const showHours = canManageHours(effectiveProfile?.role);
+  const showMembers = canManageMembers(effectiveProfile?.role);
 
   return (
     <>
@@ -191,18 +202,50 @@ export default function Sidebar({ isOpen, onToggle, active, comunicadosBadge }: 
             <NavItem icon={<Users />} text="Gerir Equipe"isOpen={isOpen} active={active === 'membros'} onClick={() => goTo('/membros')} />
           )}
           <NavItem icon={<Sparkles />} text="Atualizações" isOpen={isOpen} active={active === 'atualizacoes'} onClick={() => goTo('/atualizacoes')} badge={unseenUpdates} />
+
+          <div className="pt-2 mt-2 border-t border-gray-800/80 space-y-1">
+            {isOpen && (
+              <p className="px-4 pt-1 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-gray-600 select-none">
+                Acesso Institucional
+              </p>
+            )}
+            <NavItem icon={<Clock />} text="Agendar Laboratório" isOpen={isOpen} active={active === 'agendamento'} onClick={() => goTo('/agendamento')} />
+            <NavItem icon={<BookOpen />} text="Site e Regimento" isOpen={isOpen} active={active === 'regras'} onClick={() => goTo('/regras')} />
+          </div>
         </nav>
 
         {/* Footer */}
         <div className="p-3 border-t border-gray-800 space-y-1 flex-shrink-0">
-          <NavItem icon={<UserIcon />} text="Meu Perfil" isOpen={isOpen} active={active === 'profile'} onClick={() => goTo('/profile')} />
-          <button
-            onClick={handleLogout}
-            className={`flex items-center gap-4 w-full px-4 py-3 rounded-lg text-gray-400 hover:bg-red-500/10 hover:text-red-500 transition-all duration-150 active:scale-[0.97] select-none ${!isOpen ? 'justify-center' : ''}`}
-          >
-            <LogOut className="w-5 h-5 flex-shrink-0" />
-            {isOpen && <span className="font-semibold">Sair</span>}
-          </button>
+          {isPublicVisitor ? (
+            <>
+              <div
+                title="Acesso Público"
+                className={`flex items-center gap-3 w-full px-4 py-2.5 rounded-lg bg-ohmega-green/10 border border-ohmega-green/25 text-ohmega-green select-none ${!isOpen ? 'justify-center px-2' : ''}`}
+              >
+                <span className="w-2.5 h-2.5 rounded-full bg-ohmega-green flex-shrink-0" aria-hidden="true" />
+                {isOpen && <span className="text-xs font-bold uppercase tracking-wider">Acesso Público</span>}
+              </div>
+              <button
+                type="button"
+                onClick={() => goTo('/')}
+                className={`flex items-center gap-4 w-full px-4 py-3 rounded-lg text-gray-300 hover:bg-[#1e1e1e] hover:text-white transition-all duration-150 active:scale-[0.97] select-none cursor-pointer ${!isOpen ? 'justify-center' : ''}`}
+              >
+                <ArrowLeft className="w-5 h-5 flex-shrink-0" />
+                {isOpen && <span className="font-semibold">Voltar ao Início</span>}
+              </button>
+            </>
+          ) : (
+            <>
+              <NavItem icon={<UserIcon />} text="Meu Perfil" isOpen={isOpen} active={active === 'profile'} onClick={() => goTo('/profile')} />
+              <button
+                onClick={handleLogout}
+                className={`flex items-center gap-4 w-full px-4 py-3 rounded-lg text-gray-400 hover:bg-red-500/10 hover:text-red-500 transition-all duration-150 active:scale-[0.97] select-none ${!isOpen ? 'justify-center' : ''}`}
+              >
+                <LogOut className="w-5 h-5 flex-shrink-0" />
+                {isOpen && <span className="font-semibold">Sair</span>}
+              </button>
+            </>
+          )}
           {isOpen && (
             <>
               <button

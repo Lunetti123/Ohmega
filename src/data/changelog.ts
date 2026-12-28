@@ -11,6 +11,15 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    id: 22,
+    version: '4.4',
+    date: '2026-12-27',
+    title: 'Agendamento do Laboratório, Regimento Interno em PDF e Acesso Público',
+    description:
+      'Lançamos o Sistema de Agendamento da Sala e Bancadas da Ohmega (/agendamento) com validação automática de conflitos e exportação de calendário, disponibilizamos o PDF oficial do Regimento Interno no portal, redesenhamos a interface pública com padrão editorial institucional e liberamos o modo de consulta pública sem barreira de login para avaliação.',
+    type: 'nova_funcao',
+  },
+  {
     id: 21,
     version: '4.3',
     date: '2026-12-27',

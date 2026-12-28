@@ -14,6 +14,7 @@ import {
   signOutClean,
   translateAuthError,
 } from '../lib/auth';
+import { isPublicEvaluationMode } from '../lib/publicMode';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import Logo from '../components/Logo';
 
@@ -23,7 +24,10 @@ const LINK_BUTTON =
 function Login() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  useDocumentTitle('Entrar');
+  const publicMode = isPublicEvaluationMode();
+  const [showAdminLogin, setShowAdminLogin] = useState(false);
+
+  useDocumentTitle(publicMode && !showAdminLogin ? 'Acesso Público' : 'Entrar');
 
   const [isSignUp, setIsSignUp] = useState(false);
   const [isForgotPassword, setIsForgotPassword] = useState(false);
@@ -49,6 +53,7 @@ function Login() {
   }, []);
 
   useEffect(() => {
+    if (publicMode && !showAdminLogin) return;
     let active = true;
     checkSupabaseConnectivity().then((status) => {
       if (active) setServerStatus(status);
@@ -56,7 +61,7 @@ function Login() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [publicMode, showAdminLogin]);
 
   const handleForgotPassword = async () => {
     const cleanEmail = normalizeEmail(email);
@@ -200,7 +205,7 @@ function Login() {
       {/* Trilhas de placa de circuito a 7% de opacidade, só como textura */}
       <div aria-hidden="true" className="bg-circuito absolute inset-0 -z-10" />
 
-      <div className="w-full max-w-[420px]">
+      <div className="w-full max-w-[440px]">
         <Link
           to="/"
           className="mb-3 inline-flex min-h-11 items-center gap-2 rounded-control text-sm font-semibold text-night-mute transition-colors duration-150 hover:text-soft"
@@ -214,157 +219,220 @@ function Login() {
             <Logo variant="full" size={40} />
           </div>
 
-          <h1 className="text-2xl font-extrabold">{getTitle()}</h1>
-          <p className="mt-2 text-sm leading-relaxed text-night-mute">{getSubtitle()}</p>
-
-          {serverStatus && !serverStatus.ok && (
-            <div
-              role="alert"
-              className="mt-6 space-y-3 rounded-control border border-warn/40 bg-warn-bg p-4 text-xs text-warn"
-            >
-              <div className="flex items-start gap-2.5">
-                <WifiOff className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                <div className="space-y-1">
-                  <p className="font-bold">
-                    {serverStatus.reason === 'not_configured'
-                      ? 'Servidor Supabase não configurado'
-                      : 'Servidor de login inacessível'}
-                  </p>
-                  <p className="leading-relaxed">
-                    {serverStatus.reason === 'not_configured'
-                      ? serverStatus.detail
-                      : 'Não foi possível alcançar o Supabase. Verifique sua conexão ou se o projeto gratuito foi pausado por inatividade no painel do Supabase.'}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={runHealthCheck}
-                disabled={checkingServer}
-                className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-control border border-warn/50 text-xs font-bold transition-colors duration-150 hover:bg-warn/10 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${checkingServer ? 'animate-spin' : ''}`} aria-hidden="true" />
-                {checkingServer ? 'Testando conexão...' : 'Testar conexão novamente'}
-              </button>
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-            {isSignUp && !isForgotPassword && (
-              <div>
-                <label htmlFor="login-nome" className="field-label">
-                  Nome
-                </label>
-                <input
-                  id="login-nome"
-                  type="text"
-                  autoComplete="name"
-                  className="field-input"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                />
-              </div>
-            )}
-
+          {publicMode && !showAdminLogin ? (
             <div>
-              <label htmlFor="login-email" className="field-label">
-                E-mail
-              </label>
-              <input
-                id="login-email"
-                type="email"
-                inputMode="email"
-                autoComplete="email"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                className="field-input"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
+              <span className="inline-block rounded-control border border-ohmega-green/40 bg-ohmega-green/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.08em] text-ohmega-green">
+                Consulta Institucional Aberta
+              </span>
+              <h1 className="mt-4 text-2xl font-extrabold text-soft">Acesso Público Liberado</h1>
+              <p className="mt-2 text-sm leading-relaxed text-night-mute">
+                O portal, o regimento interno, o agendamento do laboratório e o painel de projetos
+                estão abertos para consulta direta sem necessidade de login e senha.
+              </p>
 
-            {!isForgotPassword && (
-              <div>
-                <label htmlFor="login-senha" className="field-label">
-                  Senha
-                </label>
-                <div className="relative">
-                  <input
-                    id="login-senha"
-                    type={showPassword ? 'text' : 'password'}
-                    autoComplete={isSignUp ? 'new-password' : 'current-password'}
-                    className="field-input pr-12"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                  />
+              <div className="mt-6 space-y-3">
+                <button
+                  type="button"
+                  onClick={() => navigate('/agendamento')}
+                  className="btn-primary w-full"
+                >
+                  Agendar Laboratório
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/dashboard')}
+                  className="btn-secondary w-full"
+                >
+                  Abrir Painel de Projetos
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/regras')}
+                  className="btn-secondary w-full"
+                >
+                  Consultar Regimento e Regras
+                </button>
+              </div>
+
+              <div className="mt-6 border-t border-night-line pt-4">
+                <button
+                  type="button"
+                  onClick={() => setShowAdminLogin(true)}
+                  className={LINK_BUTTON}
+                >
+                  Acesso administrativo da gestão
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <h1 className="text-2xl font-extrabold">{getTitle()}</h1>
+              <p className="mt-2 text-sm leading-relaxed text-night-mute">{getSubtitle()}</p>
+
+              {serverStatus && !serverStatus.ok && (
+                <div
+                  role="alert"
+                  className="mt-6 space-y-3 rounded-control border border-warn/40 bg-warn-bg p-4 text-xs text-warn"
+                >
+                  <div className="flex items-start gap-2.5">
+                    <WifiOff className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                    <div className="space-y-1">
+                      <p className="font-bold">
+                        {serverStatus.reason === 'not_configured'
+                          ? 'Servidor Supabase não configurado'
+                          : 'Servidor de login inacessível'}
+                      </p>
+                      <p className="leading-relaxed">
+                        {serverStatus.reason === 'not_configured'
+                          ? serverStatus.detail
+                          : 'Não foi possível alcançar o Supabase. Verifique sua conexão ou se o projeto gratuito foi pausado por inatividade no painel do Supabase.'}
+                      </p>
+                    </div>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
-                    className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-control text-night-mute transition-colors duration-150 hover:text-soft"
+                    onClick={runHealthCheck}
+                    disabled={checkingServer}
+                    className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-control border border-warn/50 text-xs font-bold transition-colors duration-150 hover:bg-warn/10 disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    {showPassword ? (
-                      <EyeOff className="h-5 w-5" aria-hidden="true" />
-                    ) : (
-                      <Eye className="h-5 w-5" aria-hidden="true" />
-                    )}
+                    <RefreshCw className={`h-3.5 w-3.5 ${checkingServer ? 'animate-spin' : ''}`} aria-hidden="true" />
+                    {checkingServer ? 'Testando conexão...' : 'Testar conexão novamente'}
                   </button>
                 </div>
-              </div>
-            )}
+              )}
 
-            {message && (
-              <div
-                role={isError ? 'alert' : 'status'}
-                className={`flex items-start gap-2.5 rounded-control border p-3 text-sm font-medium leading-relaxed ${
-                  isError
-                    ? 'border-danger/40 bg-danger-bg text-danger'
-                    : 'border-ohmega-green/50 bg-ohmega-green-50 text-ohmega-green-700'
-                }`}
-              >
-                {isError ? (
-                  <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                ) : (
-                  <CircleCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+                {isSignUp && !isForgotPassword && (
+                  <div>
+                    <label htmlFor="login-nome" className="field-label">
+                      Nome
+                    </label>
+                    <input
+                      id="login-nome"
+                      type="text"
+                      autoComplete="name"
+                      className="field-input"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                    />
+                  </div>
                 )}
-                <span>{message}</span>
+
+                <div>
+                  <label htmlFor="login-email" className="field-label">
+                    E-mail
+                  </label>
+                  <input
+                    id="login-email"
+                    type="email"
+                    inputMode="email"
+                    autoComplete="email"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    className="field-input"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                </div>
+
+                {!isForgotPassword && (
+                  <div>
+                    <label htmlFor="login-senha" className="field-label">
+                      Senha
+                    </label>
+                    <div className="relative">
+                      <input
+                        id="login-senha"
+                        type={showPassword ? 'text' : 'password'}
+                        autoComplete={isSignUp ? 'new-password' : 'current-password'}
+                        className="field-input pr-12"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                        className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-control text-night-mute transition-colors duration-150 hover:text-soft"
+                      >
+                        {showPassword ? (
+                          <EyeOff className="h-5 w-5" aria-hidden="true" />
+                        ) : (
+                          <Eye className="h-5 w-5" aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {message && (
+                  <div
+                    role={isError ? 'alert' : 'status'}
+                    className={`flex items-start gap-2.5 rounded-control border p-3 text-sm font-medium leading-relaxed ${
+                      isError
+                        ? 'border-danger/40 bg-danger-bg text-danger'
+                        : 'border-ohmega-green/50 bg-ohmega-green-50 text-ohmega-green-700'
+                    }`}
+                  >
+                    {isError ? (
+                      <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <CircleCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>{message}</span>
+                  </div>
+                )}
+
+                <button type="submit" disabled={loading} className="btn-primary w-full">
+                  {getSubmitLabel()}
+                </button>
+              </form>
+
+              <div className="mt-5 space-y-1">
+                {!isForgotPassword && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsSignUp(!isSignUp);
+                      setMessage('');
+                      setIsError(false);
+                    }}
+                    className={LINK_BUTTON}
+                  >
+                    {isSignUp ? 'Já tem conta? Entrar' : 'Não tem conta? Criar conta'}
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsForgotPassword(!isForgotPassword);
+                    setIsSignUp(false);
+                    setMessage('');
+                    setIsError(false);
+                  }}
+                  className={LINK_BUTTON}
+                >
+                  {isForgotPassword ? 'Voltar para entrar' : 'Esqueci minha senha'}
+                </button>
+
+                {publicMode && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAdminLogin(false);
+                      setMessage('');
+                      setIsError(false);
+                    }}
+                    className={LINK_BUTTON}
+                  >
+                    Voltar ao acesso público
+                  </button>
+                )}
               </div>
-            )}
-
-            <button type="submit" disabled={loading} className="btn-primary w-full">
-              {getSubmitLabel()}
-            </button>
-          </form>
-
-          <div className="mt-5 space-y-1">
-            {!isForgotPassword && (
-              <button
-                type="button"
-                onClick={() => {
-                  setIsSignUp(!isSignUp);
-                  setMessage('');
-                  setIsError(false);
-                }}
-                className={LINK_BUTTON}
-              >
-                {isSignUp ? 'Já tem conta? Entrar' : 'Não tem conta? Criar conta'}
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => {
-                setIsForgotPassword(!isForgotPassword);
-                setIsSignUp(false);
-                setMessage('');
-                setIsError(false);
-              }}
-              className={LINK_BUTTON}
-            >
-              {isForgotPassword ? 'Voltar para entrar' : 'Esqueci minha senha'}
-            </button>
-          </div>
+            </>
+          )}
         </div>
       </div>
     </div>

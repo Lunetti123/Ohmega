@@ -55,6 +55,7 @@ vi.mock('../lib/supabase', () => ({
 import AuthProvider from '../features/auth/AuthProvider';
 import { useAuth, useProfile } from '../features/auth/useAuth';
 import { useProfileStore } from '../stores/useProfileStore';
+import { setPublicEvaluationModeForTests } from '../lib/publicMode';
 
 const SESSION = { user: { id: 'u-1', email: 'lucas@ohmega.dev' } };
 
@@ -429,9 +430,14 @@ describe('useAuth e useProfile', () => {
   });
 
   it('useProfile sem perfil carregado avisa com uma mensagem clara', () => {
+    setPublicEvaluationModeForTests(false);
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(() => renderHook(() => useProfile(), { wrapper: Wrapper })).toThrow(/RequireAuth/);
-    spy.mockRestore();
+    try {
+      expect(() => renderHook(() => useProfile(), { wrapper: Wrapper })).toThrow(/RequireAuth/);
+    } finally {
+      spy.mockRestore();
+      setPublicEvaluationModeForTests(null);
+    }
   });
 
   it('useProfile devolve o perfil quando há alguém logado', async () => {

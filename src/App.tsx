@@ -13,6 +13,7 @@ const Home = lazy(() => import('./pages/Home'));
 const About = lazy(() => import('./pages/About'));
 const Infraestrutura = lazy(() => import('./pages/Infraestrutura'));
 const Regras = lazy(() => import('./pages/Regras'));
+const Agendamento = lazy(() => import('./pages/Agendamento'));
 const Login = lazy(() => import('./pages/Login'));
 const AppShell = lazy(() => import('./components/AppShell'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
@@ -52,6 +53,7 @@ function App() {
             <Route path="/sobre" element={<About />} />
             <Route path="/infraestrutura" element={<Infraestrutura />} />
             <Route path="/regras" element={<Regras />} />
+            <Route path="/agendamento" element={<Agendamento />} />
             <Route path="/login" element={<Login />} />
 
             {/* Internas: só com sessão. O AppShell tem a Sidebar única e fica montado entre rotas. */}

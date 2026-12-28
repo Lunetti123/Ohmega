@@ -83,6 +83,8 @@ describe('getActivePage', () => {
     ['/membros', 'membros'],
     ['/profile', 'profile'],
     ['/atualizacoes', 'atualizacoes'],
+    ['/agendamento', 'agendamento'],
+    ['/regras', 'regras'],
     ['/dashboard/', 'dashboard'],
     ['/Agenda', 'agenda'],
   ])('%s marca o item %s', (pathname, expected) => {

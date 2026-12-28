@@ -66,6 +66,7 @@ vi.mock('../pages/Home', () => pageStub('página home'));
 vi.mock('../pages/About', () => pageStub('página sobre'));
 vi.mock('../pages/Infraestrutura', () => pageStub('página infraestrutura'));
 vi.mock('../pages/Regras', () => pageStub('página regras'));
+vi.mock('../pages/Agendamento', () => pageStub('página agendamento'));
 vi.mock('../pages/Login', () => pageStub('página login'));
 vi.mock('../pages/NotFound', () => pageStub('página 404'));
 vi.mock('../pages/Dashboard', () => pageStub('página dashboard', ['/agenda', '/membros']));
@@ -114,6 +115,7 @@ import App from '../App';
 import { useCommandPaletteStore } from '../stores/useCommandPaletteStore';
 import { useProfileStore } from '../stores/useProfileStore';
 import type { Role } from '../lib/permissions';
+import { setPublicEvaluationModeForTests } from '../lib/publicMode';
 
 const SESSION = { user: { id: 'u-1', email: 'lucas@ohmega.dev' } };
 
@@ -168,6 +170,7 @@ const PROTECTED_ROUTES = [
 describe('rotas do App', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    setPublicEvaluationModeForTests(false);
     mocks.state.authCallback = null;
     mocks.state.sidebarMounts = 0;
     mocks.state.visited = [];
@@ -196,6 +199,7 @@ describe('rotas do App', () => {
       ['/sobre', 'página sobre'],
       ['/infraestrutura', 'página infraestrutura'],
       ['/regras', 'página regras'],
+      ['/agendamento', 'página agendamento'],
       ['/login', 'página login'],
     ])('%s continua abrindo', async (route, text) => {
       openApp(route, null);

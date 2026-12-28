@@ -22,20 +22,19 @@ import {
   PARAMETROS_OPERACIONAIS,
   PROCEDIMENTOS_USO,
 } from '../data/infraestrutura';
-import { CAPITULOS_REGRAS, DIRETRIZES_RESUMO, REGRAS_META } from '../data/regras';
+import { CAPITULOS_REGRAS, DIRETRIZES_RESUMO, REGIMENTO_OFICIAL, REGRAS_META } from '../data/regras';
+import { REGIMENTO_INTERNO_PDF_URL } from '../lib/publicMode';
 
 function renderPage(page: ReactElement, initialEntry = '/') {
   return render(<MemoryRouter initialEntries={[initialEntry]}>{page}</MemoryRouter>);
 }
 
 describe('Home', () => {
-  it('abre com a frase da equipe e os caminhos principais e institucionais', () => {
+  it('abre com a frase da equipe, acesso aberto sem login e atalhos institucionais', () => {
     renderPage(<Home />, '/');
 
     expect(screen.getByRole('heading', { level: 1, name: EQUIPE.resumo })).toBeInTheDocument();
-    for (const link of screen.getAllByRole('link', { name: 'Entrar' })) {
-      expect(link).toHaveAttribute('href', '/login');
-    }
+    expect(screen.queryByRole('link', { name: 'Entrar' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Conhecer a equipe' })).toHaveAttribute(
       'href',
       '/sobre',
@@ -47,6 +46,13 @@ describe('Home', () => {
       'href',
       '/regras',
     );
+    const agendamentoLinks = screen.getAllByRole('link', { name: /Agendar Laboratório/i });
+    expect(agendamentoLinks.length).toBeGreaterThan(0);
+    for (const link of agendamentoLinks) {
+      expect(link).toHaveAttribute('href', '/agendamento');
+    }
+    const pdfLinks = screen.getAllByRole('link', { name: /Regimento Interno/i });
+    expect(pdfLinks[0]).toHaveAttribute('href', REGIMENTO_INTERNO_PDF_URL);
   });
 
   it('não consulta o banco como visitante anônimo', () => {
@@ -63,19 +69,25 @@ describe('Home', () => {
       expect(screen.getByRole('heading', { level: 3, name: grupo.rotulo })).toBeInTheDocument();
       for (const item of grupo.itens) expect(screen.getByText(item)).toBeInTheDocument();
     }
-    expect(screen.getByRole('link', { name: /@ohmegaufmt/ })).toHaveAttribute(
-      'href',
-      CONTATO.instagram.url,
-    );
-    expect(screen.getByRole('link', { name: new RegExp(CONTATO.email) })).toHaveAttribute(
-      'href',
-      `mailto:${CONTATO.email}`,
-    );
+    const instagramLinks = screen.getAllByRole('link', { name: /@ohmegaufmt/ });
+    expect(instagramLinks.length).toBeGreaterThan(0);
+    for (const link of instagramLinks) {
+      expect(link).toHaveAttribute('href', CONTATO.instagram.url);
+    }
+    const emailLinks = screen.getAllByRole('link', { name: new RegExp(CONTATO.email) });
+    expect(emailLinks.length).toBeGreaterThan(0);
+    for (const link of emailLinks) {
+      expect(link).toHaveAttribute('href', `mailto:${CONTATO.email}`);
+    }
   });
 
-  it('mostra a logo como imagem com nome, sem texto de enfeite', () => {
+  it('mostra a logo como imagem com nome e menu móvel acessível', () => {
     renderPage(<Home />, '/');
     expect(screen.getByRole('img', { name: 'Ohmega' })).toBeInTheDocument();
+
+    const menuButton = screen.getByRole('button', { name: 'Abrir menu de navegação' });
+    fireEvent.click(menuButton);
+    expect(screen.getByRole('navigation', { name: 'Menu de navegação móvel' })).toBeInTheDocument();
   });
 
   it('não usa emoji nem frases de brincadeira', () => {
@@ -87,13 +99,18 @@ describe('Home', () => {
 });
 
 describe('Sobre', () => {
-  it('apresenta a equipe com o conteúdo oficial', () => {
+  it('apresenta a equipe, estrutura organizacional e link do regimento oficial', () => {
     renderPage(<About />, '/sobre');
 
     expect(screen.getByRole('heading', { level: 1, name: 'Sobre a Ohmega' })).toBeInTheDocument();
     expect(screen.getByText(EQUIPE.quemSomos)).toBeInTheDocument();
     expect(screen.getByText(EQUIPE.missao)).toBeInTheDocument();
     expect(screen.getByText(EQUIPE.visao)).toBeInTheDocument();
+    expect(screen.getByText(/Macroárea de Gestão e Negócios/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Abrir Regimento \(PDF\)/i })).toHaveAttribute(
+      'href',
+      REGIMENTO_INTERNO_PDF_URL,
+    );
   });
 
   it('não tem mais o espaço reservado da foto, emoji nem "gambiarra"', () => {
@@ -106,7 +123,7 @@ describe('Sobre', () => {
 });
 
 describe('Infraestrutura e Procedimentos (/infraestrutura)', () => {
-  it('apresenta a infraestrutura completa, modalidades e procedimentos de acesso, agendamento e utilização', () => {
+  it('apresenta a infraestrutura, modalidades, procedimentos e atalho de agendamento', () => {
     mockFrom.mockClear();
     renderPage(<Infraestrutura />, '/infraestrutura');
 
@@ -133,9 +150,9 @@ describe('Infraestrutura e Procedimentos (/infraestrutura)', () => {
       'href',
       '/regras',
     );
-    expect(screen.getByRole('link', { name: /Solicitar agendamento por e-mail/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Agendar Uso do Laboratório/i })).toHaveAttribute(
       'href',
-      expect.stringContaining(`mailto:${CONTATO.email}`),
+      '/agendamento',
     );
     expect(mockFrom).not.toHaveBeenCalled();
   });
@@ -148,13 +165,22 @@ describe('Infraestrutura e Procedimentos (/infraestrutura)', () => {
   });
 });
 
-describe('Regras de Acesso, Agendamento e Utilização (/regras)', () => {
-  it('publica todos os capítulos e artigos formalizados das regras com atalho para infraestrutura', () => {
+describe('Regras e Regimento Interno (/regras)', () => {
+  it('publica o PDF oficial do regimento, capítulos e artigos com atalhos', () => {
     mockFrom.mockClear();
     renderPage(<Regras />, '/regras');
 
     expect(screen.getByRole('heading', { level: 1, name: REGRAS_META.titulo })).toBeInTheDocument();
     expect(screen.getByText(REGRAS_META.codigo)).toBeInTheDocument();
+    expect(screen.getByText(REGIMENTO_OFICIAL.titulo)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Abrir Regimento Interno \(PDF\)/i })).toHaveAttribute(
+      'href',
+      REGIMENTO_INTERNO_PDF_URL,
+    );
+    expect(screen.getByRole('link', { name: /Baixar PDF/i })).toHaveAttribute(
+      'href',
+      REGIMENTO_INTERNO_PDF_URL,
+    );
 
     for (const diretriz of DIRETRIZES_RESUMO) {
       expect(screen.getByRole('heading', { level: 3, name: diretriz.rotulo })).toBeInTheDocument();
@@ -171,9 +197,10 @@ describe('Regras de Acesso, Agendamento e Utilização (/regras)', () => {
       }
     }
 
-    expect(
-      screen.getByRole('link', { name: /Ver infraestrutura e procedimentos/i }),
-    ).toHaveAttribute('href', '/infraestrutura');
+    expect(screen.getByRole('link', { name: /Ver infraestrutura e procedimentos/i })).toHaveAttribute(
+      'href',
+      '/infraestrutura',
+    );
     expect(mockFrom).not.toHaveBeenCalled();
   });
 

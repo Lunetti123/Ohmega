@@ -31,6 +31,8 @@ const ACTIVE_BY_SEGMENT = new Map<string, ActivePage>([
   ['membros', 'membros'],
   ['profile', 'profile'],
   ['atualizacoes', 'atualizacoes'],
+  ['agendamento', 'agendamento'],
+  ['regras', 'regras'],
 ]);
 
 /**

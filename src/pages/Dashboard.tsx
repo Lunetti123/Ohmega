@@ -5,13 +5,23 @@ import { supabase } from '../lib/supabase';
 import { useProfile } from '../features/auth/useAuth';
 import { getMotivationalMessage } from '../lib/funMessages';
 import { getRoleLabel } from '../lib/permissions';
+import {
+  isGuestProfile,
+  isPublicEvaluationMode,
+  REGIMENTO_INTERNO_PDF_URL,
+} from '../lib/publicMode';
+import {
+  getPublicShowcaseAuditLogs,
+  getPublicShowcaseEvents,
+  getPublicShowcaseProjects,
+} from '../lib/publicShowcase';
 import { changelog } from '../data/changelog';
 import { useShell } from '../components/shellState';
 import {
   Calendar as CalendarIcon, Bell, Search, Clock, Plus,
   ChevronLeft, ChevronRight, AlertCircle, CheckCircle, Menu,
   Users, TrendingUp, CheckCheck, FolderKanban, ListTodo,
-  Zap,
+  Zap, FileText,
 } from 'lucide-react';
 
 const PRIORITY_CFG: Record<string, { label: string; color: string; dot: string }> = {
@@ -76,6 +86,7 @@ export default function Dashboard() {
   const profile = useProfile();
   const { toggleSidebar } = useShell();
   const userId = profile.id;
+  const isPublicGuest = isPublicEvaluationMode() && isGuestProfile(profile);
   const [loading, setLoading]       = useState(true);
   const [rawEvents, setRawEvents]   = useState<any[]>([]);
   const [myEventMembers, setMyEventMembers] = useState<any[]>([]);
@@ -105,14 +116,42 @@ export default function Dashboard() {
       supabase.from('audit_log').select('user_name, action, details').gte('created_at', todayStart.toISOString()).order('created_at', { ascending: false }).limit(30),
     ]);
 
+    const useShowcaseFallback =
+      isPublicGuest &&
+      (!evRes.data || evRes.data.length === 0) &&
+      (!projRes.data || projRes.data.length === 0);
+
+    if (useShowcaseFallback) {
+      const showcaseProjects = getPublicShowcaseProjects();
+      const showcaseEvents = getPublicShowcaseEvents();
+      const showcaseLogs = getPublicShowcaseAuditLogs();
+      const map: Record<string, string> = {};
+      showcaseProjects.forEach((p) => { map[p.id] = p.title; });
+
+      setRawEvents(showcaseEvents);
+      setAllEventMembers([]);
+      setMyEventMembers([]);
+      setAuditLogs(showcaseLogs);
+      setAllTodayLogs(showcaseLogs.slice(0, 2));
+      setProjectsMap(map);
+      setProjects(showcaseProjects);
+      setActiveProjectCount(showcaseProjects.filter((p) => p.status === 'ativo').length);
+      setMyTasks([]);
+      setWeeklyComparison(null);
+      setLoading(false);
+      return;
+    }
+
     // Comparação semanal: ações desta semana vs semana passada
-    const { data: twoWeeksData } = await supabase
-      .from('audit_log').select('created_at').eq('user_id', userId).gte('created_at', twoWeeksAgo);
-    if (twoWeeksData) {
-      const weekAgoDate = new Date(Date.now() - 7 * 86400000);
-      const thisWeek = twoWeeksData.filter(r => new Date(r.created_at) >= weekAgoDate).length;
-      const lastWeek = twoWeeksData.length - thisWeek;
-      setWeeklyComparison({ thisWeek, lastWeek });
+    if (!isPublicGuest) {
+      const { data: twoWeeksData } = await supabase
+        .from('audit_log').select('created_at').eq('user_id', userId).gte('created_at', twoWeeksAgo);
+      if (twoWeeksData) {
+        const weekAgoDate = new Date(Date.now() - 7 * 86400000);
+        const thisWeek = twoWeeksData.filter(r => new Date(r.created_at) >= weekAgoDate).length;
+        const lastWeek = twoWeeksData.length - thisWeek;
+        setWeeklyComparison({ thisWeek, lastWeek });
+      }
     }
 
     if (evRes.data) setRawEvents(evRes.data);
@@ -139,11 +178,13 @@ export default function Dashboard() {
     if (todayLogsRes.data) setAllTodayLogs(todayLogsRes.data);
 
     setLoading(false);
-  }, [userId]);
+  }, [userId, isPublicGuest]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- busca inicial: o setState roda depois do await
     load();
+
+    if (isPublicGuest) return;
 
     // Realtime: atualiza feed de atividade ao vivo
     const channel = supabase
@@ -154,7 +195,7 @@ export default function Dashboard() {
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
-  }, [load]);
+  }, [load, isPublicGuest]);
 
   const expandRecurring = useCallback(() => {
     const exp: any[] = [];
@@ -399,6 +440,37 @@ export default function Dashboard() {
         </header>
 
         <div className="p-4 md:p-8 space-y-6 md:space-y-8">
+          {isPublicGuest && (
+            <div className="flex flex-col gap-3 rounded-card border border-ohmega-green/30 bg-ohmega-green/10 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-ohmega-green">
+                  Modo de Consulta Pública
+                </p>
+                <p className="mt-0.5 text-sm text-soft">
+                  Dados institucionais abertos para avaliação. Nenhuma credencial é necessária para navegar.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => navigate('/agendamento')}
+                  className="btn-primary text-xs"
+                >
+                  <Clock className="h-4 w-4" aria-hidden="true" />
+                  Agendar Laboratório
+                </button>
+                <a
+                  href={REGIMENTO_INTERNO_PDF_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-secondary text-xs"
+                >
+                  <FileText className="h-4 w-4" aria-hidden="true" />
+                  Regimento Interno (PDF)
+                </a>
+              </div>
+            </div>
+          )}
           {profile?.role === 'public' ? (
             <div className="bg-yellow-900/20 border border-yellow-700/50 p-8 rounded-2xl text-yellow-500 flex flex-col items-center justify-center text-center mt-10 animate-fade-in-up">
               <Users className="w-16 h-16 mb-4 opacity-80" />
