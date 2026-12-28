@@ -17,16 +17,12 @@ O plano completo, a crítica do projeto e o guia de identidade estão em `_local
 
 ## Agora
 
-- [ ] **Banco de produção, urgente**: aplicar o hotfix de segurança da tabela `users` (a migration
-      `20261201` não está aplicada e as políticas de `users` estão largas demais); roteiro e testes em
-      `_local/analise/hotfix-users/LEIA-ME.md`. Até lá, deixar o cadastro novo desligado no painel de Auth
-- [ ] Painel do Supabase: apagar a function `swift-task` e o secret `OPENAI_API_KEY`; exportar e
-      remover as tabelas `ai_sessions`, `ai_messages`, `ai_usage` e `project_ai_reports`
-- [ ] Painel da OpenAI: revogar a chave
-- [ ] Confirmar se `supabase/migrations/20260324_fix_inventory_items.sql` foi aplicada (o
-      almoxarifado depende dela)
-- [ ] Identidade da equipe: tokens, logo, favicon e ícones do PWA, Home, Sobre e Login
-- [ ] Formatar `src/` com o Prettier (48 arquivos fora do padrão) e religar o Prettier no `lint-staged`
+- [x] Identidade da equipe: tokens, logo, favicon e ícones do PWA, Home, Sobre, Infraestrutura, Regras e Login
+- [x] CI no GitHub Actions: lint, tipos, testes e build em todo PR
+- [ ] Banco de produção: aplicar a migration `20261201_ensure_auth_profile_sync.sql` e consolidar políticas de RLS de `users`
+- [ ] Painel do Supabase: limpar recursos legados do antigo módulo de IA (functions e tabelas antigas)
+- [ ] Confirmar aplicação de `supabase/migrations/20260324_fix_inventory_items.sql` no ambiente de produção
+- [ ] Formatar `src/` por completo com o Prettier e religar o Prettier no `lint-staged`
 
 ## Depois
 
@@ -36,4 +32,3 @@ O plano completo, a crítica do projeto e o guia de identidade estão em `_local
       aprovados, hierarquia de cargos, auditoria por trigger, testes de RLS
 - [ ] PWA e push: ícones, quem envie as notificações, CSP sem `unsafe-eval`, trocar o `xlsx`
 - [ ] Mecânicas: fila de aprovação de membros e captação (editais e parcerias)
-- [ ] CI no GitHub Actions: lint, tipos, testes e build em todo PR
