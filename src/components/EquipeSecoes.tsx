@@ -1,25 +1,34 @@
 import type { ReactNode } from 'react';
-import { ExternalLink, Instagram, Mail } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, ExternalLink, Instagram, Mail } from 'lucide-react';
 import { CONTATO, EQUIPE, PROJETOS, type ProjetoStatus } from '../data/equipe';
 
-/** Seções de conteúdo da equipe, iguais na Home e no Sobre (a fonte do texto é src/data/equipe.ts). */
+/** Seções reutilizáveis das páginas públicas (Home, Sobre, Infraestrutura e Regras). */
 
-function Secao({ id, titulo, children }: { id: string; titulo: string; children: ReactNode }) {
+export function Secao({
+  id,
+  titulo,
+  children,
+}: {
+  id: string;
+  titulo: string;
+  children: ReactNode;
+}) {
   const tituloId = `${id}-titulo`;
   return (
     <section
       id={id}
       aria-labelledby={tituloId}
-      className="scroll-mt-4 border-b border-night-line last:border-b-0"
+      className="scroll-mt-4 border-b border-night-line last:border-b-0 print:border-line"
     >
-      <div className="mx-auto w-full max-w-[1200px] px-5 py-14 sm:px-8 sm:py-20">
+      <div className="mx-auto w-full max-w-[1200px] px-5 py-12 sm:px-8 sm:py-16 print:py-6">
         <h2
           id={tituloId}
           className="border-b border-ohmega-green pb-4 text-2xl font-extrabold uppercase tracking-[0.03em] sm:text-[28px]"
         >
           {titulo}
         </h2>
-        <div className="mt-8 sm:mt-10">{children}</div>
+        <div className="mt-8 sm:mt-10 print:mt-4">{children}</div>
       </div>
     </section>
   );
@@ -88,6 +97,54 @@ export function SecaoProjetos({ id = 'projetos' }: { id?: string }) {
             </ul>
           </article>
         ))}
+      </div>
+    </Secao>
+  );
+}
+
+export function SecaoInfraRegras({ id = 'acesso-publico' }: { id?: string }) {
+  return (
+    <Secao id={id} titulo="Infraestrutura e Normas de Uso">
+      <div className="grid gap-4 md:grid-cols-2">
+        <article className="flex flex-col justify-between rounded-card border border-night-line bg-night-2 p-6 sm:p-8">
+          <div>
+            <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-ohmega-green">
+              Espaços, bancadas e agendamento
+            </span>
+            <h3 className="mt-2 text-xl font-extrabold">Infraestrutura e Procedimentos</h3>
+            <p className="mt-3 text-[15px] leading-relaxed text-night-mute">
+              Conheça a sala da equipe, as bancadas de prototipagem, a instrumentação disponível e o
+              passo a passo para solicitar acesso, agendar horários e utilizar o acervo na UFMT.
+            </p>
+          </div>
+          <div className="mt-6">
+            <Link to="/infraestrutura" className="btn-secondary w-full sm:w-auto">
+              Ver infraestrutura e procedimentos
+              <ArrowRight aria-hidden="true" className="h-4 w-4" />
+            </Link>
+          </div>
+        </article>
+
+        <article className="flex flex-col justify-between rounded-card border border-night-line bg-night-2 p-6 sm:p-8">
+          <div>
+            <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-ohmega-green">
+              Documento institucional público
+            </span>
+            <h3 className="mt-2 text-xl font-extrabold">
+              Regras de Acesso, Agendamento e Utilização
+            </h3>
+            <p className="mt-3 text-[15px] leading-relaxed text-night-mute">
+              Consulte as normas formalizadas de credenciamento, prioridades de reserva, segurança
+              elétrica em bancada, empréstimo de almoxarifado e responsabilidades dos usuários.
+            </p>
+          </div>
+          <div className="mt-6">
+            <Link to="/regras" className="btn-secondary w-full sm:w-auto">
+              Consultar regras formalizadas
+              <ArrowRight aria-hidden="true" className="h-4 w-4" />
+            </Link>
+          </div>
+        </article>
       </div>
     </Secao>
   );

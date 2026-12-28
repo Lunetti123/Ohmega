@@ -15,7 +15,7 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: './src/test/setup.ts',
-    exclude: ['node_modules', 'dist', '_local/**'],
+    exclude: ['node_modules', 'dist', '_local/**', '.claude/**', '.playwright-mcp/**'],
   },
   plugins: [
     react(),

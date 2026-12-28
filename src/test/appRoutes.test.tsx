@@ -64,6 +64,8 @@ vi.mock('../lib/supabase', () => ({
 
 vi.mock('../pages/Home', () => pageStub('página home'));
 vi.mock('../pages/About', () => pageStub('página sobre'));
+vi.mock('../pages/Infraestrutura', () => pageStub('página infraestrutura'));
+vi.mock('../pages/Regras', () => pageStub('página regras'));
 vi.mock('../pages/Login', () => pageStub('página login'));
 vi.mock('../pages/NotFound', () => pageStub('página 404'));
 vi.mock('../pages/Dashboard', () => pageStub('página dashboard', ['/agenda', '/membros']));
@@ -192,6 +194,8 @@ describe('rotas do App', () => {
     it.each([
       ['/', 'página home'],
       ['/sobre', 'página sobre'],
+      ['/infraestrutura', 'página infraestrutura'],
+      ['/regras', 'página regras'],
       ['/login', 'página login'],
     ])('%s continua abrindo', async (route, text) => {
       openApp(route, null);
@@ -234,10 +238,14 @@ describe('rotas do App', () => {
       expect(mocks.state.sidebarMounts).toBe(1);
     });
 
-    it('Home e Sobre continuam abrindo para quem está logado', async () => {
-      openApp('/sobre', 'member');
+    it.each([
+      ['/sobre', 'página sobre'],
+      ['/infraestrutura', 'página infraestrutura'],
+      ['/regras', 'página regras'],
+    ])('%s continua abrindo para quem está logado, sem montar a Sidebar', async (route, text) => {
+      openApp(route, 'member');
 
-      expect(await screen.findByText('página sobre')).toBeInTheDocument();
+      expect(await screen.findByText(text)).toBeInTheDocument();
       expect(screen.queryByTestId('sidebar')).not.toBeInTheDocument();
     });
 

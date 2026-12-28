@@ -1,12 +1,18 @@
 import { Link } from 'react-router-dom';
 import Logo from '../components/Logo';
 import PublicLayout from '../components/PublicLayout';
-import { SecaoContato, SecaoMissaoVisao, SecaoProjetos } from '../components/EquipeSecoes';
+import {
+  SecaoContato,
+  SecaoInfraRegras,
+  SecaoMissaoVisao,
+  SecaoProjetos,
+} from '../components/EquipeSecoes';
 import { EQUIPE } from '../data/equipe';
 
 const NAV = [
   { href: '#o-que-fazemos', label: 'O que fazemos' },
   { href: '#projetos', label: 'Projetos' },
+  { href: '#acesso-publico', label: 'Infraestrutura e normas' },
   { href: '#contato', label: 'Contato' },
 ];
 
@@ -51,6 +57,7 @@ function Home() {
 
       <SecaoMissaoVisao id="o-que-fazemos" titulo="O que fazemos" intro={EQUIPE.quemSomos} />
       <SecaoProjetos />
+      <SecaoInfraRegras />
       <SecaoContato />
     </PublicLayout>
   );

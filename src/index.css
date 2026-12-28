@@ -217,3 +217,28 @@ input[type="time"]:hover {
     animation-iteration-count: infinite !important;
   }
 }
+
+/* ─── Impressão e exportação para PDF (documentos públicos) ── */
+@media print {
+  body,
+  .bg-night,
+  .bg-night-2 {
+    background-color: #FFFFFF !important;
+    color: #161616 !important;
+  }
+
+  .text-soft,
+  .text-night-mute,
+  .text-night-dim {
+    color: #161616 !important;
+  }
+
+  .text-ohmega-green {
+    color: #3B7D30 !important;
+  }
+
+  .border-night-line,
+  .border-night-edge {
+    border-color: #E6E6E6 !important;
+  }
+}

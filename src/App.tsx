@@ -11,6 +11,8 @@ import RequireAuth from './components/RequireAuth';
 // Páginas carregadas apenas quando acessadas (lazy loading)
 const Home = lazy(() => import('./pages/Home'));
 const About = lazy(() => import('./pages/About'));
+const Infraestrutura = lazy(() => import('./pages/Infraestrutura'));
+const Regras = lazy(() => import('./pages/Regras'));
 const Login = lazy(() => import('./pages/Login'));
 const AppShell = lazy(() => import('./components/AppShell'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
@@ -48,6 +50,8 @@ function App() {
             {/* Públicas: fora do guard */}
             <Route path="/" element={<Home />} />
             <Route path="/sobre" element={<About />} />
+            <Route path="/infraestrutura" element={<Infraestrutura />} />
+            <Route path="/regras" element={<Regras />} />
             <Route path="/login" element={<Login />} />
 
             {/* Internas: só com sessão. O AppShell tem a Sidebar única e fica montado entre rotas. */}

@@ -11,6 +11,15 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    id: 21,
+    version: '4.3',
+    date: '2026-12-27',
+    title: 'Páginas públicas de Infraestrutura e Regras de Uso',
+    description:
+      'Publicamos duas novas páginas abertas no site da equipe: Infraestrutura e Procedimentos (/infraestrutura) e Regras de Acesso, Agendamento e Utilização (/regras), com consulta aberta para editais, parceiros e comunidade da UFMT.',
+    type: 'nova_funcao',
+  },
+  {
     id: 20,
     version: '4.2',
     date: '2026-12-01',

@@ -1,5 +1,10 @@
 import PublicLayout from '../components/PublicLayout';
-import { SecaoContato, SecaoMissaoVisao, SecaoProjetos } from '../components/EquipeSecoes';
+import {
+  SecaoContato,
+  SecaoInfraRegras,
+  SecaoMissaoVisao,
+  SecaoProjetos,
+} from '../components/EquipeSecoes';
 import { EQUIPE } from '../data/equipe';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
@@ -24,6 +29,7 @@ function About() {
 
       <SecaoMissaoVisao id="quem-somos" titulo="Quem somos" intro={EQUIPE.quemSomos} />
       <SecaoProjetos />
+      <SecaoInfraRegras />
       <SecaoContato />
     </PublicLayout>
   );
